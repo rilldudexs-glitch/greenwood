@@ -551,12 +551,16 @@ func _place_hills() -> void:
     var nz := FastNoiseLite.new()
     nz.seed = sd + 41
     nz.frequency = 0.04
+    # tentukan dulu semua sel bukit, baru dipasang (kalau langsung dipasang, sel tetangga yang sudah CLIFF
+    # membuat _relief_ok menolak sel berikutnya, sehingga bukit hanya jadi titik-titik terpisah)
+    var cells: Array = []
     for y in range(6, H - 6):
         for x in range(6, W - 6):
             if nz.get_noise_2d(x, y) > 0.27 and _relief_ok(x, y, 2):
-                var ci: int = idx(x, y)
-                kind[ci] = K.CLIFF       # bukit sekarang padat (tidak bisa dinaiki)
-                ore.erase(ci)
+                cells.append(idx(x, y))
+    for ci in cells:
+        kind[ci] = K.CLIFF       # bukit padat (tidak bisa dinaiki)
+        ore.erase(ci)
 
 
 # Punggung tebing (menghalangi): tembok pendek 2 baris dengan celah, supaya peta terasa bertingkat tanpa menutup jalan.
