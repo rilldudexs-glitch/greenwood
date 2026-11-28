@@ -89,12 +89,12 @@ func default_player() -> Dictionary:
 
 # Dunia aktif: 0 = World 1, 1 = World 2 (dibaca world.gd & main.gd saat adegan dibuat)
 func world_id() -> int:
-	return clampi(int(p.get("world", 0)), 0, 1)
+	return clampi(int(p.get("world", 0)), 0, 6)
 
 
 # Pindah dunia: simpan, lalu muat ulang adegan utama. Posisi dikosongkan supaya pemain muncul di titik awal dunia tujuan.
 func switch_world(w: int) -> void:
-	p["world"] = clampi(w, 0, 1)
+	p["world"] = clampi(w, 0, 6)
 	if w == 1:
 		p["world2_unlocked"] = true
 	p["pos"] = []

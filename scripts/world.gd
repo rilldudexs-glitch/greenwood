@@ -30,18 +30,39 @@ enum K { GROUND, DIRT, PLAZA, WATER, TREE, BUSH, ROCK, HOUSE, STUMP, CLIFF }
 
 # Sarang bos World 1 (koordinat absolut; digeser dari peta lama 256x192 ke pusat baru)
 const LAIRS_W1 := [
-    {"biome": 1, "style": "ent", "cell": Vector2i(176, 128), "name": "Ent Kuno"},
-    {"biome": 2, "style": "scorpion", "cell": Vector2i(336, 128), "name": "Ratu Kalajengking"},
-    {"biome": 3, "style": "yeti", "cell": Vector2i(256, 72), "name": "Yeti Perkasa"},
-    {"biome": 4, "style": "dragon", "cell": Vector2i(256, 184), "name": "Naga Api"},
+    {"biome": 1, "style": "ent", "cell": Vector2i(100, 32), "name": "Ent Kuno"},
+    {"biome": 2, "style": "scorpion", "cell": Vector2i(60, 160), "name": "Ratu Kalajengking"},
+    {"biome": 3, "style": "yeti", "cell": Vector2i(330, 24), "name": "Yeti Perkasa"},
+    {"biome": 4, "style": "dragon", "cell": Vector2i(120, 244), "name": "Naga Api"},
 ]
 # Biome yang ada di tiap dunia (indeks = id dunia)
 const WORLD_BIOMES := [
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    [0, 1, 2, 3, 4, 8],
     [0, 11, 12, 13, 14, 15],
+    [0, 5],
+    [0, 6],
+    [0, 7],
+    [0, 9],
+    [0, 10],
 ]
 const PORTAL_W1 := Vector2i(356, 68)    # portal ke World 2 (CENTER + (100, -60))
 const PORTAL_W2 := Vector2i(256, 114)   # portal kembali ke World 1, di utara desa pos
+# Portal di dunia utama: ke World 2 dan ke dunia biome tersendiri (Shadow, Undefined, Abyssal, Sakura, Mushroom)
+const PORTALS_MAIN := [
+    {"cell": Vector2i(356, 68), "to": 1, "label": "WORLD 2 • LV 200+", "lv": 200},
+    {"cell": Vector2i(25, 22), "to": 2, "label": "SHADOW REACH • LV 330+", "lv": 330},
+    {"cell": Vector2i(430, 30), "to": 3, "label": "UNDEFINED LAND • LV 420+", "lv": 420},
+    {"cell": Vector2i(480, 80), "to": 4, "label": "ABYSSAL LAND • LV 490+", "lv": 490},
+    {"cell": Vector2i(420, 110), "to": 5, "label": "SAKURA VALLEY • LV 640+", "lv": 640},
+    {"cell": Vector2i(30, 62), "to": 6, "label": "MUSHROOM KINGDOM • LV 700+", "lv": 700},
+]
+# Wilayah World 1 (petak tile). Di luar semuanya = Hutan Greenwood. Gurun di barat, salju di atas, gunung api memanjang di bawah.
+const REG_SNOW := [Vector2(123, 0), Vector2(393, 0), Vector2(393, 57), Vector2(132, 48), Vector2(122, 42)]
+const REG_DESERT := [Vector2(0, 72), Vector2(75, 70), Vector2(97, 121), Vector2(170, 123), Vector2(172, 173), Vector2(187, 213), Vector2(167, 200), Vector2(117, 193), Vector2(72, 227), Vector2(0, 233)]
+const REG_VOLCANO := [Vector2(57, 245), Vector2(103, 237), Vector2(227, 238), Vector2(233, 217), Vector2(333, 217), Vector2(333, 256), Vector2(57, 256)]
+const REG_ENCHANT := [Vector2(345, 158), Vector2(447, 130), Vector2(512, 128), Vector2(512, 256), Vector2(345, 256)]
+const TOWN_RX := 36.0
+const TOWN_RY := 32.0
 
 var world_id := 0
 var LAIRS: Array = []
@@ -50,6 +71,7 @@ var LAIRS: Array = []
 const PLOTS := [
     [46, 42, "house", 0], [52, 42, "house", 1], [58, 42, "shop", 0], [66, 42, "smith", 0], [72, 42, "house", 2], [78, 42, "house", 3],
     [46, 52, "house", 4], [52, 52, "house", 0], [58, 52, "healer", 0], [66, 52, "gacha", 0], [72, 52, "house", 1], [78, 52, "house", 2],
+    [38, 42, "house", 3], [38, 52, "house", 2], [86, 42, "house", 1], [86, 52, "house", 4],
 ]
 
 var kind := PackedByteArray()
@@ -171,25 +193,42 @@ func has_biome(b: int) -> bool:
     return (WORLD_BIOMES[world_id] as Array).has(b)
 
 
+func portals() -> Array:
+    if world_id == 0:
+        return PORTALS_MAIN
+    return [{"cell": PORTAL_W2, "to": 0, "label": "WORLD 1 • KEMBALI", "lv": 1}]
+
+
 func portal_cell() -> Vector2i:
-    return PORTAL_W1 if world_id == 0 else PORTAL_W2
+    return portals()[0]["cell"]
+
+
+func _portal_dist(c: Vector2) -> float:
+    var m := 1.0e9
+    for pt in portals():
+        m = minf(m, c.distance_to(Vector2(pt["cell"])))
+    return m
+
+
+func _in_poly(x: float, y: float, poly: Array) -> bool:
+    return Geometry2D.is_point_in_polygon(Vector2(x, y), PackedVector2Array(poly))
 
 
 func portal_pos() -> Vector2:
     return cell_center(portal_cell())
 
 
-# Titik jalan utama dari desa ke tiap biome ekspansi (dan portal di World 1)
+# Titik jalan utama dari desa ke tiap wilayah (portal dibuat jalannya terpisah)
 func _anchor_points() -> Array:
     var out: Array = []
-    var n: int = 6 if world_id == 0 else 5
-    var r: float = 108.0 if world_id == 0 else 100.0
+    if world_id == 0:
+        return [Vector2i(258, 30), Vector2i(80, 150), Vector2i(195, 236), Vector2i(420, 190)]
+    var n: int = 5 if world_id == 1 else 4
+    var r: float = 100.0 if world_id == 1 else 70.0
     for k in n:
         var a: float = -PI + (float(k) + 0.5) * TAU / float(n)
         var c := Vector2i(CENTER.x + roundi(cos(a) * r), CENTER.y + roundi(sin(a) * r))
         out.append(Vector2i(clampi(c.x, 8, W - 9), clampi(c.y, 8, H - 9)))
-    if world_id == 0:
-        out.append(PORTAL_W1)
     return out
 
 
@@ -309,26 +348,26 @@ func _generate() -> void:
             var b := 1
             var ex: float = dx + wob.get_noise_2d(x, y) * 8.0
             var ey: float = dy + wob2.get_noise_2d(x, y) * 8.0
-            if d < 17.5:
+            if (world_id == 0 and (dx * dx) / (TOWN_RX * TOWN_RX) + (dy * dy) / (TOWN_RY * TOWN_RY) < 1.0) or (world_id != 0 and d < 17.5):
                 b = 0
+            elif world_id >= 2:
+                b = int((WORLD_BIOMES[world_id] as Array)[1])
             elif world_id == 1:
                 # World 2: lima irisan biome 11-15 mengelilingi desa pos
                 var sector2: int = int(floor((atan2(ey, ex) + PI) / TAU * 5.0)) % 5
                 b = 11 + sector2
-            elif d < 82.0:
-                # Zona lama tetap di sekitar desa agar konten dan save lama tetap cocok.
-                if ex > absf(ey) * 0.9:
-                    b = 2
-                elif ey < 0.0 and -ey > absf(ex) * 0.9:
-                    b = 3
-                elif ey > 0.0 and ey > absf(ex) * 0.9:
-                    b = 4
-                else:
-                    b = 1
             else:
-                # World 1: biome 5-10 sebagai 6 irisan sampai ke tepi peta
-                var sector: int = int(floor((atan2(ey, ex) + PI) / TAU * 6.0)) % 6
-                b = 5 + sector
+                # World 1: petak wilayah (garis batas digoyang noise supaya tidak kaku). Sisanya Hutan Greenwood.
+                var wx: float = float(x) + wob.get_noise_2d(x, y) * 4.0
+                var wy: float = float(y) + wob2.get_noise_2d(x, y) * 4.0
+                if _in_poly(wx, wy, REG_SNOW):
+                    b = 3
+                elif _in_poly(wx, wy, REG_DESERT):
+                    b = 2
+                elif _in_poly(wx, wy, REG_VOLCANO):
+                    b = 4
+                elif _in_poly(wx, wy, REG_ENCHANT):
+                    b = 8
             biome[idx(x, y)] = b
             kind[idx(x, y)] = K.GROUND
 
@@ -424,8 +463,12 @@ func _generate() -> void:
     for ap in _anchor_points():
         _wind_road(Vector2(CENTER), Vector2(ap), 15.0, 60 + ai, rng, true, 3)
         ai += 1
+    if world_id == 0:
+        for pt in PORTALS_MAIN:
+            _wind_road(Vector2(CENTER), Vector2(pt["cell"]), 15.0, 90 + ai, rng, true, 3)
+            ai += 1
     # jalan melintang di depan rumah desa
-    for x in range(44 + VO.x, 85 + VO.x):
+    for x in range(36 + VO.x, 93 + VO.x):
         _road(x, 57 + VO.y)
         _road(x, 58 + VO.y)
     # alun-alun
@@ -448,13 +491,14 @@ func _generate() -> void:
             _road(x0 + 2, yy2)
             yy2 += 1
     # lahan portal dibersihkan
-    var pc: Vector2i = portal_cell()
-    for yy in range(pc.y - 5, pc.y + 6):
-        for xx in range(pc.x - 5, pc.x + 6):
-            if Vector2(xx - pc.x, yy - pc.y).length() <= 4.6 and in_bounds(Vector2i(xx, yy)):
-                var pidx := idx(xx, yy)
-                kind[pidx] = K.GROUND
-                ore.erase(pidx)
+    for pt in portals():
+        var pc: Vector2i = pt["cell"]
+        for yy in range(pc.y - 5, pc.y + 6):
+            for xx in range(pc.x - 5, pc.x + 6):
+                if Vector2(xx - pc.x, yy - pc.y).length() <= 4.6 and in_bounds(Vector2i(xx, yy)):
+                    var pidx := idx(xx, yy)
+                    kind[pidx] = K.GROUND
+                    ore.erase(pidx)
     _place_castles(rng)          # kastil dulu (di pusat tiap biome), lalu pos/perumahan menjauhinya
     _place_shortcuts(rng)
     _place_outposts(rng)
@@ -486,8 +530,7 @@ func _relief_ok(x: int, y: int, margin: int) -> bool:
         return false
     if biome[idx(x, y)] == 0 or _in_safe_zone(x, y):
         return false
-    var pc: Vector2i = portal_cell()
-    if Vector2(x - pc.x, y - pc.y).length() < 12.0:
+    if _portal_dist(Vector2(x, y)) < 12.0:
         return false
     for lr in LAIRS:
         var lc: Vector2i = lr["cell"]
@@ -571,6 +614,8 @@ func _place_castles(rng: RandomNumberGenerator) -> void:
             vis_h = int(ceil(float(tex.get_height()) / float(TILE)))
             ch = maxi(3, int(float(vis_h) * 0.6))
         var site: Vector2i = _find_castle_site(b, cw, ch, vis_h, rng)
+        if b == 1 and world_id == 0:
+            site = Vector2i(CENTER.x - cw / 2, 106)      # kastil Greenwood: di tengah wilayah pemula, di belakang kota
         if site.x < 0:
             continue
         _build_castle(site, cw, ch, vis_h, b, rng)
@@ -615,7 +660,7 @@ func _castle_fits(x: int, y: int, cw: int, ch: int, up: int, vis_h: int, b: int,
             if biome[idx(xx, yy)] != b:
                 return false
     var c := Vector2i(x, y)
-    if Vector2(c).distance_to(pc) < 24.0:
+    if _portal_dist(Vector2(c)) < 24.0:
         return false
     for lr in LAIRS:
         if Vector2(c - Vector2i(lr["cell"])).length() < lair_gap:
@@ -1114,7 +1159,8 @@ func _place_outposts(rng: RandomNumberGenerator) -> void:
     var taken: Array = []
     for lr in LAIRS:
         taken.append(lr["cell"])
-    taken.append(portal_cell())
+    for pt in portals():
+        taken.append(pt["cell"])
     for cs in castles:
         taken.append(Vector2i(int(cs["x"]), int(cs["y"])))
     for pr in plan:
@@ -1700,14 +1746,16 @@ func draw_chunk(ci: CanvasItem, cx: int, cy: int) -> void:
 
 
 func _draw_structures(ci: CanvasItem, area: Rect2) -> void:
-    var portal := portal_pos()
-    if Rect2(portal - Vector2(100, 100), Vector2(200, 200)).intersects(area):
+    for pt in portals():
+        var portal: Vector2 = cell_center(pt["cell"])
+        if not Rect2(portal - Vector2(100, 100), Vector2(200, 200)).intersects(area):
+            continue
         ci.draw_arc(portal, 52.0, 0.0, TAU, 48, Color(0.35, 0.85, 1.0, 0.95), 7.0)
         ci.draw_arc(portal, 39.0, 0.0, TAU, 48, Color(0.62, 0.38, 1.0, 0.9), 3.0)
         ci.draw_line(portal + Vector2(-26, 28), portal + Vector2(0, -36), Color(0.65, 0.9, 1.0), 4.0)
         ci.draw_line(portal + Vector2(0, -36), portal + Vector2(26, 28), Color(0.65, 0.9, 1.0), 4.0)
         ci.draw_line(portal + Vector2(26, 28), portal + Vector2(-26, 28), Color(0.65, 0.9, 1.0), 4.0)
-        ci.draw_string(ThemeDB.fallback_font, portal + Vector2(-70, 82), ("WORLD 2 • LV 200+" if world_id == 0 else "WORLD 1 • KEMBALI"), HORIZONTAL_ALIGNMENT_CENTER, 140, 12, Color(0.75, 0.9, 1.0))
+        ci.draw_string(ThemeDB.fallback_font, portal + Vector2(-90, 82), String(pt["label"]), HORIZONTAL_ALIGNMENT_CENTER, 180, 12, Color(0.75, 0.9, 1.0))
     for hs in houses:
         var hr := Rect2(float(int(hs["x"]) * TILE), float(int(hs["y"]) * TILE), float(int(hs["w"]) * TILE), float(int(hs["h"]) * TILE)).grow(56.0)
         if hr.intersects(area):

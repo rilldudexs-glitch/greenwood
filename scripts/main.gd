@@ -307,7 +307,7 @@ func _spawn_npcs() -> void:
 	_add_npc("lumber", world.find_open(world.vil(Vector2i(45, 50))))
 	if world.world_id == 0:
 		# NPC rahasia dengan quest berantai (desa & gurun) + penjaga portal World 2
-		_add_npc("marni", world.random_pos_in_biome(5, world.spawn_point(), 1500.0))
+		_add_npc("marni", world.random_pos_in_biome(2, world.spawn_point(), 1500.0))
 		_add_npc("sahar", world.find_open(world.far(Vector2i(101, 52))))
 		_add_npc("zahra", world.find_open(world.far(Vector2i(108, 40))))
 		_add_npc("gatekeeper", world.find_open(world.portal_cell() + Vector2i(-4, 3)))
@@ -703,13 +703,11 @@ func _spawn_checkpoints() -> void:
 	if world.world_id == 0:
 		cells = [world.vil(Vector2i(63, 51)), world.far(Vector2i(32, 47)), world.far(Vector2i(22, 47)), world.far(Vector2i(96, 47)), world.far(Vector2i(106, 47)), world.far(Vector2i(63, 28)), world.far(Vector2i(63, 21)), world.far(Vector2i(63, 68)), world.far(Vector2i(63, 76))]
 		# api unggun tambahan di tiap biome ekspansi World 1 (jalan utama menuju pusat tiap irisan)
-		var ap: Array = world._anchor_points()
-		for k in ap.size() - 1:                       # elemen terakhir = portal
-			cells.append(ap[k])
+		cells.append_array(world._anchor_points())
 	else:
 		cells = [world.vil(Vector2i(63, 51))]
 		cells.append_array(world._anchor_points())
-	var base_uid: int = 0 if world.world_id == 0 else 100
+	var base_uid: int = world.world_id * 100
 	for i in cells.size():
 		var c = CheckpointScript.new()
 		c.uid = base_uid + i
@@ -725,20 +723,24 @@ var _portal_hint_ms := 0
 func _portal_check() -> void:
 	if player == null or world == null or (Net.active and not Net.is_host):
 		return
-	if player.global_position.distance_to(world.portal_pos()) > 56.0:
+	for pt in world.portals():
+		if player.global_position.distance_to(world.cell_center(pt["cell"])) > 56.0:
+			continue
+		var dest: int = int(pt["to"])
+		var need: int = int(pt["lv"])
+		var nm: String = String(pt["label"]).split(" • ")[0].capitalize()
+		if Input.is_action_just_pressed("interact"):
+			if Net.active:
+				hud.show_banner("Portal tidak bisa dipakai saat co-op", 2.5)
+			elif int(Game.p["level"]) < need:
+				hud.show_banner("Portal %s butuh Level %d (kamu Lv %d)" % [nm, need, int(Game.p["level"])], 3.0)
+			else:
+				Game.switch_world(dest)
+			return
+		if Time.get_ticks_msec() - _portal_hint_ms > 3000:
+			_portal_hint_ms = Time.get_ticks_msec()
+			hud.show_banner("Tekan E untuk masuk ke %s" % nm, 2.0)
 		return
-	var to_w2: bool = world.world_id == 0
-	if Input.is_action_just_pressed("interact"):
-		if Net.active:
-			hud.show_banner("Portal tidak bisa dipakai saat co-op", 2.5)
-		elif to_w2 and int(Game.p["level"]) < 200:
-			hud.show_banner("Portal World 2 butuh Level 200 (kamu Lv %d)" % int(Game.p["level"]), 3.0)
-		else:
-			Game.switch_world(1 if to_w2 else 0)
-		return
-	if Time.get_ticks_msec() - _portal_hint_ms > 3000:
-		_portal_hint_ms = Time.get_ticks_msec()
-		hud.show_banner("Tekan E untuk masuk ke %s" % ("World 2" if to_w2 else "World 1"), 2.0)
 
 
 # ------------------------------------------------------------------ prasasti kuno
