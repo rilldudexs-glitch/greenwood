@@ -106,9 +106,14 @@ jobs:
 
       - name: Buat keystore debug dan setelan Godot
         run: |
-          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
-            -keystore "$HOME/debug.keystore" -storepass android \
-            -dname "CN=Android Debug,O=Android,C=US" -validity 9999
+          # Keystore tetap (ci/debug.keystore): tanda tangan APK sama tiap build, jadi bisa update tanpa uninstall (save aman)
+          if [ -f "$GITHUB_WORKSPACE/ci/debug.keystore" ]; then
+            cp "$GITHUB_WORKSPACE/ci/debug.keystore" "$HOME/debug.keystore"
+          else
+            keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
+              -keystore "$HOME/debug.keystore" -storepass android \
+              -dname "CN=Android Debug,O=Android,C=US" -validity 9999
+          fi
           mkdir -p "$HOME/.config/godot"
           for f in editor_settings-4.tres editor_settings-${GODOT_VERSION}.tres; do
           cat > "$HOME/.config/godot/$f" <<SETTINGS
@@ -161,7 +166,7 @@ jobs:
           package/name="Greenwood RPG 2D"
           package/signed=true
           package/app_category=2
-          package/retain_data_on_uninstall=false
+          package/retain_data_on_uninstall=true
           package/exclude_from_recents=false
           launcher_icons/main_192x192=""
           launcher_icons/adaptive_foreground_432x432=""

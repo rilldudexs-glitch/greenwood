@@ -354,7 +354,7 @@ func load_save() -> bool:
 		d[k] = str(sp.get(k, d[k]))
 	d["intro"] = bool(sp.get("intro", false))
 	d["world2_unlocked"] = bool(sp.get("world2_unlocked", false))
-	d["world"] = clampi(int(sp.get("world", 0)), 0, 1)
+	d["world"] = clampi(int(sp.get("world", 0)), 0, 6)
 	var st: Dictionary = _int_dict(sp.get("stats", {}))
 	for k in STAT_KEYS:
 		d["stats"][k] = maxi(int(st.get(k, 1)), 1)
