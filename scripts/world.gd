@@ -511,8 +511,13 @@ func _generate() -> void:
                 kind[idx(x0 + xx, y0 + yy)] = K.HOUSE
         var hspr: String = ""
         if world_id == 0:
-            var hn: int = int(TOWN_SPR[pl[2]]) if TOWN_SPR.has(pl[2]) else int(TOWN_HOUSE_POOL[(houses.size() * 7 + int(pl[3])) % TOWN_HOUSE_POOL.size()])
-            hspr = "res://assets/town/house_%02d.png" % hn
+            # Sebagian rumah di jalan kota memakai siluet rumah samping dari atlas baru;
+            # rumah lain tetap memakai sprite lama agar kota tidak terlihat seragam.
+            if houses.size() == 2 or houses.size() == 14:
+                hspr = "res://assets/houses/refresh/village_side_64.png"
+            else:
+                var hn: int = int(TOWN_SPR[pl[2]]) if TOWN_SPR.has(pl[2]) else int(TOWN_HOUSE_POOL[(houses.size() * 7 + int(pl[3])) % TOWN_HOUSE_POOL.size()])
+                hspr = "res://assets/town/house_%02d.png" % hn
         houses.append({"x": x0, "y": y0, "w": 4, "h": 3, "kind": pl[2], "variant": pl[3], "spr": hspr})
         var north: bool = y0 < CENTER.y
         var yy2: int = y0 + 3
@@ -1956,7 +1961,13 @@ func _draw_structures(ci: CanvasItem, area: Rect2) -> void:
             var hspr: String = String(hs.get("spr", ""))
             if hspr != "" and _dtex(hspr) != null:
                 var ht: Texture2D = _dtex(hspr)
-                ci.draw_texture(ht, Vector2(hcx - ht.get_width() / 2.0, hby + 6.0 - ht.get_height()))
+                if hspr.contains("/refresh/"):
+                    # Sprite rumah samping lebih ramping dan tinggi; alas tetap menapak pada jalan.
+                    var target_w: float = 84.0
+                    var target_h: float = minf(156.0, float(ht.get_height()) * target_w / float(ht.get_width()))
+                    ci.draw_texture_rect(ht, Rect2(hcx - target_w / 2.0, hby + 6.0 - target_h, target_w, target_h), false)
+                else:
+                    ci.draw_texture(ht, Vector2(hcx - ht.get_width() / 2.0, hby + 6.0 - ht.get_height()))
             else:
                 Art.draw_house(ci, int(hs["x"]) * TILE, int(hs["y"]) * TILE, hs["w"], hs["h"], hs["kind"], hs["variant"], int(hs.get("biome", 0)))
     for lr in LAIRS:
