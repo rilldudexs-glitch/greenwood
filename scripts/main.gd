@@ -353,10 +353,11 @@ func _spawn_npcs() -> void:
 			_add_npc("c_queen", world.find_open(Vector2i(gx + 3, gy + 3)))
 	# Target penduduk per biome mengikuti skala distrik: pusat utama 450,
 	# wilayah besar 350, wilayah berkembang 250, dan wilayah terpencil 100.
+	# Gunung Api sengaja tanpa warga biasa; wilayah itu dihuni monster dan bukan permukiman.
 	# Jumlah ini adalah target TOTAL NPC per biome, termasuk tokoh khusus yang sudah dibuat di atas.
 	var resident_targets := {
 			0: 450,
-			1: 250, 2: 250, 3: 250, 4: 100,
+			1: 250, 2: 250, 3: 250, 4: 0,
 		5: 100, 6: 100, 7: 100,
 		8: 350, 9: 350, 10: 350,
 		11: 350, 12: 350,
