@@ -1628,8 +1628,8 @@ func _wind_road(a: Vector2, b: Vector2, amp: float, seed_i: int, rng: RandomNumb
 
 # Gubuk tunggal dan perumahan kecil di hutan/gurun/salju (tidak di gunung api), disambung jalan setapak
 func _place_outposts(rng: RandomNumberGenerator) -> void:
-    # [biome, jumlah perumahan, jumlah gubuk]
-    var plan := [[1, 22, 26], [2, 18, 22], [3, 18, 22], [4, 16, 20], [5, 14, 18], [6, 14, 18], [7, 14, 18], [8, 14, 18], [9, 14, 18], [10, 14, 18], [11, 14, 18], [12, 14, 18], [13, 14, 18], [14, 14, 18], [15, 14, 18]]
+    # [biome, jumlah cluster permukiman, jumlah gubuk tunggal]. Gunung Api sengaja dikecualikan: tidak ada desa biasa.
+    var plan := [[1, 36, 42], [2, 30, 36], [3, 30, 36], [5, 18, 24], [6, 18, 24], [7, 18, 24], [8, 22, 28], [9, 18, 24], [10, 18, 24], [11, 18, 24], [12, 18, 24], [13, 18, 24], [14, 18, 24], [15, 18, 24]]
     var taken: Array = []
     for lr in LAIRS:
         taken.append(lr["cell"])
@@ -1654,7 +1654,7 @@ func _place_outposts(rng: RandomNumberGenerator) -> void:
 
 func _find_site(b: int, n_house: int, taken: Array, rng: RandomNumberGenerator) -> Vector2i:
     var wdt: int = 4 + (n_house - 1) * 6
-    for tr in 900:
+    for tr in 1400:
         var x: int = rng.randi_range(8, W - 9 - wdt)
         var y: int = rng.randi_range(8, H - 14)
         var c := Vector2i(x, y)
@@ -1664,15 +1664,17 @@ func _find_site(b: int, n_house: int, taken: Array, rng: RandomNumberGenerator) 
             continue
         var ok := true
         for t in taken:
-            if Vector2(c - Vector2i(t)).length() < 20.0:
+            if Vector2(c - Vector2i(t)).length() < 15.0:
                 ok = false
                 break
         if not ok:
             continue
-        # jangan menimpa air
+        # Jangan menimpa air, rumah, plaza, atau jalan yang sudah ada.
+        # Ini juga mencegah cluster baru bertumpuk dengan permukiman sebelumnya.
         for yy in range(y - 1, y + 6):
             for xx in range(x - 1, x + wdt + 1):
-                if kind[idx(xx, yy)] == K.WATER:
+                var occupied: int = kind[idx(xx, yy)]
+                if occupied == K.WATER or occupied == K.HOUSE or occupied == K.DIRT or occupied == K.PLAZA:
                     ok = false
         if ok:
             return c
@@ -1703,9 +1705,30 @@ func _build_outpost(site: Vector2i, n_house: int, b: int, hamlet: bool, rng: Ran
         _road(x0 + 1, site.y + 3)
         _road(x0 + 2, site.y + 3)
     if hamlet:
-        for xx in range(site.x, site.x + wdt):
+        # Jalan kampung dua tile dengan plaza kecil di titik kumpul.
+        for xx in range(site.x - 1, site.x + wdt + 1):
             _road(xx, site.y + 4)
-    safe_zones.append(Rect2i(site.x - 3, site.y - 3, wdt + 6, 12))
+            _road(xx, site.y + 5)
+        var plaza_cx: int = site.x + int(wdt / 2)
+        for py in range(site.y + 6, site.y + 9):
+            for px in range(plaza_cx - 2, plaza_cx + 3):
+                if in_bounds(Vector2i(px, py)) and kind[idx(px, py)] == K.GROUND:
+                    kind[idx(px, py)] = K.PLAZA
+    safe_zones.append(Rect2i(site.x - 3, site.y - 3, wdt + 6, 14))
+    # Trotoar batu tipis di sisi jalan kampung, hanya di sekitar cluster.
+    for yy in range(site.y + 3, site.y + 7):
+        for xx in range(site.x - 2, site.x + wdt + 2):
+            if not in_bounds(Vector2i(xx, yy)) or kind[idx(xx, yy)] != K.GROUND:
+                continue
+            var beside_road: bool = false
+            for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+                var nx: int = xx + d.x
+                var ny: int = yy + d.y
+                if in_bounds(Vector2i(nx, ny)) and kind[idx(nx, ny)] == K.DIRT:
+                    beside_road = true
+                    break
+            if beside_road:
+                kind[idx(xx, yy)] = K.PLAZA
     # jalan setapak ke jalan utama terdekat
     var start := Vector2i(site.x + 1, site.y + 4)
     var best := Vector2i(-1, -1)
@@ -1735,6 +1758,15 @@ func _build_outpost(site: Vector2i, n_house: int, b: int, hamlet: bool, rng: Ran
         if hamlet and not specials.is_empty():
             var special_path: String = String(specials[(site.x + site.y + 1) % specials.size()])
             _put_near(special_path, float((site.x + wdt / 2) * TILE + 16), float((site.y + 5) * TILE), deco_keep, 0.55, 1)
+        # Scatter props mengisi sudut kampung: pagar, batu hias, vegetasi, dan detail atlas biome.
+        var scatter: Array = deco.get("scatter", [])
+        if hamlet and not scatter.is_empty():
+            var scatter_count: int = mini(3, scatter.size())
+            for si in scatter_count:
+                var scatter_path: String = String(scatter[(site.x * 3 + site.y + si * 7) % scatter.size()])
+                var side_x: float = float((site.x + (2 if si % 2 == 0 else maxi(wdt - 2, 2))) * TILE + 16)
+                var side_y: float = float((site.y + 6 + si % 2) * TILE)
+                _put_near(scatter_path, side_x, side_y, deco_keep, 0.45, 1)
 
 
 # Tiga tingkat jalan. tier 3 = jalan utama (lebar 4, pinggir 2 petak dibersihkan dari pohon),
