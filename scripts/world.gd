@@ -718,7 +718,7 @@ func _place_town_houses(rng: RandomNumberGenerator) -> void:
                 continue
             var ex_dense: float = float(x0 + 2 - CENTER.x) / (TOWN_RX - 2.0)
             var ey_dense: float = float(y0 + 1 - CENTER.y) / (TOWN_RY - 2.0)
-            if ex_dense * ex_dense + ey_dense * ey_dense > 0.92:
+            if ex_dense * ex_dense + ey_dense * ey_dense > 0.99:
                 continue
             var fits_irregular := true
             for yy in range(y0, y0 + 3):
