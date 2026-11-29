@@ -61,8 +61,8 @@ const REG_SNOW := [Vector2(123, 0), Vector2(393, 0), Vector2(393, 57), Vector2(1
 const REG_DESERT := [Vector2(0, 72), Vector2(75, 70), Vector2(97, 121), Vector2(170, 123), Vector2(172, 173), Vector2(187, 213), Vector2(167, 200), Vector2(117, 193), Vector2(72, 227), Vector2(0, 233)]
 const REG_VOLCANO := [Vector2(57, 245), Vector2(103, 237), Vector2(227, 238), Vector2(233, 217), Vector2(333, 217), Vector2(333, 256), Vector2(57, 256)]
 const REG_ENCHANT := [Vector2(345, 158), Vector2(447, 130), Vector2(512, 128), Vector2(512, 256), Vector2(345, 256)]
-const TOWN_RX := 55.0
-const TOWN_RY := 46.0
+const TOWN_RX := 64.0
+const TOWN_RY := 53.0
 
 var world_id := 0
 var LAIRS: Array = []
@@ -476,8 +476,8 @@ func _generate() -> void:
             ai += 1
     # jalan melintang di depan rumah desa
     if world_id == 0:           # kota: bersihkan tumbuhan di dalam, lalu jalan melintang kedua + penghubung
-        for y in range(CENTER.y - 47, CENTER.y + 48):
-            for x in range(CENTER.x - 56, CENTER.x + 57):
+        for y in range(CENTER.y - 54, CENTER.y + 55):
+            for x in range(CENTER.x - 65, CENTER.x + 66):
                 var ddx: float = float(x - CENTER.x) / TOWN_RX
                 var ddy: float = float(y - CENTER.y) / TOWN_RY
                 if ddx * ddx + ddy * ddy < 1.0 and in_bounds(Vector2i(x, y)):
@@ -485,7 +485,7 @@ func _generate() -> void:
                     if tk == K.TREE or tk == K.BUSH or tk == K.ROCK or tk == K.STUMP:
                         kind[idx(x, y)] = K.GROUND
                         ore.erase(idx(x, y))
-        for x in range(28 + VO.x, 100 + VO.x):
+        for x in range(CENTER.x - 54, CENTER.x + 55):
             _road(x, 66 + VO.y)
             _road(x, 67 + VO.y)
         for gx2 in [50, 56, 70, 76]:
@@ -537,9 +537,9 @@ func _generate() -> void:
 func _place_town_houses(rng: RandomNumberGenerator) -> void:
     var target: int = 250
     var row: int = 0
-    for y0 in range(CENTER.y - 45, CENTER.y + 43, 5):
+    for y0 in range(CENTER.y - 52, CENTER.y + 49, 5):
         var stagger: int = 2 if row % 2 == 1 else 0
-        for x0 in range(CENTER.x - 55 + stagger, CENTER.x + 52, 5):
+        for x0 in range(CENTER.x - 63 + stagger, CENTER.x + 61, 5):
             if houses.size() >= target:
                 return
             # Sisakan pusat kota untuk kastil, gereja, alun-alun, dan jalan prosesi.
@@ -1185,7 +1185,7 @@ func _town_deco() -> void:
     # jalan besar: lebar 4 dari gerbang kastil lurus ke selatan, dan dua jalan melintang lebar 4 (ubin alun-alun)
     var av_x0: int = CENTER.x - 2
     var av_y0: int = (int(_castle_gate(0).y) - 1) if castles.size() > 0 else CENTER.y - 12
-    for y in range(av_y0, CENTER.y + 21):
+    for y in range(av_y0, CENTER.y + 47):
         for x in range(av_x0, av_x0 + 4):
             _plaza_cell(x, y)
     for rowy in [136, 145]:
@@ -1231,8 +1231,8 @@ func _town_deco() -> void:
     _try_any(T + "tower.png", [Vector2(cx0 - 24, CENTER.y + 22), Vector2(cx0 - 26, CENTER.y + 18), Vector2(cx0 - 22, CENTER.y + 24)], keep, 2, 0.8)
     # tembok keliling (elips) + ubin dasar; jalan tanah dibiarkan terbuka sebagai gerbang
     var ring: Array = []
-    for y in range(CENTER.y - 47, CENTER.y + 48):
-        for x in range(CENTER.x - 56, CENTER.x + 57):
+    for y in range(CENTER.y - 54, CENTER.y + 55):
+        for x in range(CENTER.x - 65, CENTER.x + 66):
             if not in_bounds(Vector2i(x, y)):
                 continue
             var ex: float = float(x - CENTER.x) / TOWN_RX
@@ -1262,8 +1262,8 @@ func _town_deco() -> void:
     var small_solid := ["barrel_1", "barrel_2", "crate_1", "crate_2", "crate_3", "basket", "bench", "trough", "cart", "planter", "hedge", "bush_1", "bush_2", "bush_3", "pine_1", "pine_2", "sign_1", "sign_2", "post", "notice", "clock", "cart2"]
     var flat := ["flw_1", "flw_2", "flw_3", "flw_4", "flw_5", "bed"]
     var wells := 0
-    for y in range(CENTER.y - 44, CENTER.y + 45):
-        for x in range(CENTER.x - 53, CENTER.x + 54):
+    for y in range(CENTER.y - 51, CENTER.y + 52):
+        for x in range(CENTER.x - 62, CENTER.x + 63):
             var ex2: float = float(x - CENTER.x) / (TOWN_RX - 2.5)
             var ey2: float = float(y - CENTER.y) / (TOWN_RY - 2.5)
             if ex2 * ex2 + ey2 * ey2 >= 1.0 or not in_bounds(Vector2i(x, y)):
@@ -1280,7 +1280,7 @@ func _town_deco() -> void:
         _try_any(T + "well.png", [Vector2(cx0 - 20 + i * 8, CENTER.y + 14 + (i % 2) * 6)], keep, 1)
     # pagar & tiang lampu sepanjang jalan melintang
     _allow_plaza = true
-    for lx in range(CENTER.x - 48, CENTER.x + 50, 6):
+    for lx in range(CENTER.x - 57, CENTER.x + 59, 6):
         _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, 135, keep, 1)
         _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx + 3, 140, keep, 1)
         _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, 144, keep, 1)
