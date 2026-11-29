@@ -110,6 +110,7 @@ func _ready() -> void:
 	entities = Node2D.new()
 	entities.y_sort_enabled = true
 	add_child(entities)
+	world.attach_house_layer(entities)
 	fx_layer = Node2D.new()
 	add_child(fx_layer)
 	hud = HudScript.new()
