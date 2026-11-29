@@ -1004,8 +1004,8 @@ func _apply_gap() -> void:
 		_dmg_base = dmg
 	if player == null or not is_instance_valid(player):
 		return
-	dmg = maxi(int(float(_dmg_base) * Bal.taken_mult(level, player.level())), 1)
-	if float(level) > float(player.level()) * Bal.GAP_FREE:
+	dmg = maxi(int(float(_dmg_base) * Bal.taken_mult(level, player.level()) * Bal.pen_mult(level, player.level(), player.defense())), 1)
+	if player.level() < Bal.HIT_CAP_LV and float(level) > float(player.level()) * Bal.GAP_FREE:
 		dmg = mini(dmg, maxi(int(float(player.max_hp) * Bal.HIT_CAP), 1))     # anti sekali pukul mati
 
 

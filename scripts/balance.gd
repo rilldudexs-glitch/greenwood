@@ -286,11 +286,13 @@ static func player_mp_scale(lv: int) -> float:
 # Tanpa ini, statistik (STR/gear) membuat pemain Lv 200 bisa membunuh monster Lv 700 dalam beberapa pukulan.
 # Rasio = level monster / level pemain. Sampai GAP_FREE kali lipat tidak ada efek; di atasnya monster makin
 # kebal (damage pemain turun) dan makin sakit (damage monster naik). Monster di bawah level pemain tidak berubah.
-const GAP_FREE := 1.15
-const GAP_DEALT_POW := 1.6       # makin besar = monster tinggi makin kebal
+const GAP_FREE := 1.1
+const GAP_DEALT_POW := 2.0       # makin besar = monster tinggi makin kebal
 const GAP_TAKEN_POW := 0.6       # makin besar = monster tinggi makin mematikan
-const GAP_DEALT_MIN := 0.02      # damage pemain ke monster tak pernah di bawah 2%
+const GAP_DEALT_MIN := 0.005     # damage pemain ke monster tak pernah di bawah 2%
 const GAP_TAKEN_MAX := 2.0       # damage monster ke pemain tak pernah lebih dari 2x
+const HIT_CAP_LV := 60           # pengaman sekali-pukul-mati dan pelunak hanya untuk pemain di bawah level ini
+const PEN_PER_GAP := 0.5         # tiap kelebihan rasio level 1.0 => monster mengabaikan 50% pertahanan pemain (maks 80%)
 const HIT_CAP := 0.3             # satu pukulan monster (di atas level pemain) maksimal 30% HP maks pemain
 
 
@@ -303,7 +305,10 @@ static func dealt_mult(mob_lv: int, pl_lv: int) -> float:
     var g: float = gap_ratio(mob_lv, pl_lv)
     if g <= GAP_FREE:
         return 1.0
-    return maxf(pow(GAP_FREE / g, GAP_DEALT_POW), GAP_DEALT_MIN)
+    # HP musuh dimampatkan menurut levelnya sendiri, damage pemain menurut level pemain: kompensasi supaya
+    # selisih level tetap terasa penuh (pemain Lv 250 tidak bisa menjatuhkan monster Lv 700)
+    var cr: float = minf(comp(mob_lv) / maxf(comp(pl_lv), 0.01), 1.0)
+    return maxf(pow(GAP_FREE / g, GAP_DEALT_POW) * cr, GAP_DEALT_MIN)
 
 
 # Pengali damage monster -> pemain
@@ -312,6 +317,15 @@ static func taken_mult(mob_lv: int, pl_lv: int) -> float:
     if g <= GAP_FREE:
         return 1.0
     return minf(pow(g / GAP_FREE, GAP_TAKEN_POW), GAP_TAKEN_MAX)
+
+
+# Monster jauh di atas level pemain menembus sebagian pertahanan: kembalikan pengali damage (sebelum Bal.reduce)
+static func pen_mult(mob_lv: int, pl_lv: int, defense: float) -> float:
+    var g: float = gap_ratio(mob_lv, pl_lv)
+    if g <= GAP_FREE or defense <= 0.0:
+        return 1.0
+    var pen: float = clampf((g - GAP_FREE) * PEN_PER_GAP, 0.0, 0.8)
+    return (100.0 + defense * 2.0) / (100.0 + defense * (1.0 - pen) * 2.0)
 
 
 # Pertahanan: pengurangan persentase supaya tetap berguna di late game

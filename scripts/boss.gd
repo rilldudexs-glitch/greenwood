@@ -293,7 +293,7 @@ func _physics_process(delta: float) -> void:
         _gap_t = 0.5
         if _dmg_base < 0:
             _dmg_base = dmg
-        dmg = maxi(int(float(_dmg_base) * Bal.taken_mult(level, player.level())), 1)
+        dmg = maxi(int(float(_dmg_base) * Bal.taken_mult(level, player.level()) * Bal.pen_mult(level, player.level(), player.defense())), 1)
     _anim += delta
     _flash = maxf(_flash - delta, 0.0)
     _hurt = maxf(_hurt - delta, 0.0)
