@@ -1112,8 +1112,33 @@ func _try_any(path: String, cands: Array, keep: Array, rows: int = 0, frac: floa
     return false
 
 
+func _plaza_cell(x: int, y: int) -> void:
+    if not in_bounds(Vector2i(x, y)):
+        return
+    var ex: float = float(x - CENTER.x) / (TOWN_RX - 1.0)
+    var ey: float = float(y - CENTER.y) / (TOWN_RY - 1.0)
+    if ex * ex + ey * ey >= 1.0:
+        return
+    var i: int = idx(x, y)
+    var k: int = kind[i]
+    if k == K.HOUSE or k == K.WATER or k == K.CLIFF:
+        return
+    kind[i] = K.PLAZA
+    ore.erase(i)
+
+
 func _town_deco() -> void:
     var T := "res://assets/town/"
+    # jalan besar: lebar 4 dari gerbang kastil lurus ke selatan, dan dua jalan melintang lebar 4 (ubin alun-alun)
+    var av_x0: int = CENTER.x - 2
+    var av_y0: int = (int(_castle_gate(0).y) - 1) if castles.size() > 0 else CENTER.y - 12
+    for y in range(av_y0, CENTER.y + 21):
+        for x in range(av_x0, av_x0 + 4):
+            _plaza_cell(x, y)
+    for rowy in [136, 145]:
+        for y in range(rowy, rowy + 4):
+            for x in range(CENTER.x - 28, CENTER.x + 35):
+                _plaza_cell(x, y)
     var keep: Array = []
     for hs in houses:
         keep.append(Rect2(float(int(hs["x"]) * TILE), float(int(hs["y"]) * TILE), float(int(hs["w"]) * TILE), float(int(hs["h"]) * TILE)).grow(6.0))
@@ -1201,9 +1226,19 @@ func _town_deco() -> void:
     for i in 6:
         _try_any(T + "well.png", [Vector2(cx0 - 20 + i * 8, CENTER.y + 14 + (i % 2) * 6)], keep, 1)
     # pagar & tiang lampu sepanjang jalan melintang
-    for lx in range(CENTER.x - 28, CENTER.x + 30, 7):
-        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, CENTER.y + 8, keep, 1)
-        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, CENTER.y + 18, keep, 1)
+    _allow_plaza = true
+    for lx in range(CENTER.x - 28, CENTER.x + 30, 6):
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, 135, keep, 1)
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx + 3, 140, keep, 1)
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, 144, keep, 1)
+    _allow_plaza = false
+    # pohon tinggi (pinus) mengapit jalan besar dan alun-alun
+    var pines := [Vector2(-4, -7), Vector2(5, -7), Vector2(-4, -3), Vector2(5, -3), Vector2(-12, 0), Vector2(13, 0), Vector2(-14, 3), Vector2(15, 3),
+        Vector2(-4, 9), Vector2(5, 9), Vector2(-4, 15), Vector2(5, 15), Vector2(-9, 6), Vector2(10, 6), Vector2(-16, -4), Vector2(17, -4)]
+    var pi2 := 1
+    for pv in pines:
+        _tp(T + "pine_%d.png" % pi2, CENTER.x + int(pv.x), CENTER.y + int(pv.y), keep, 2, 0.3)
+        pi2 = pi2 % 2 + 1
     castle_props.sort_custom(func(a, c): return float(a["by"]) < float(c["by"]))
 
 
