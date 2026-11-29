@@ -440,6 +440,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if get_tree().paused:
 		return
+	# pembatas dunia: lompatan (dash/blink/knockback) tidak boleh menembus tepi peta
+	if world != null and not world.has_meta("in_dungeon"):
+		var ws2: Vector2 = world.world_size()
+		var bm: float = 2.0 * float(world.TILE) + 6.0
+		global_position = Vector2(clampf(global_position.x, bm, ws2.x - bm), clampf(global_position.y, bm, ws2.y - bm))
 	_atk_cd = maxf(_atk_cd - delta, 0.0)
 	_combo_t = maxf(_combo_t - delta, 0.0)
 	_ready_t = maxf(_ready_t - delta, 0.0)

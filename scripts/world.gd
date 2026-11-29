@@ -817,11 +817,16 @@ func _draw_obj_var(ci: CanvasItem, t: Texture2D, pos: Vector2, hv: int) -> void:
     var sc: float = 0.9 + float(hv % 21) / 100.0
     var w: float = sz.x * sc
     var h: float = sz.y * sc
-    var fl: float = -1.0 if (hv / 21) % 2 == 0 else 1.0
+    var flip: bool = (hv / 21) % 2 == 0
     var v: float = 0.9 + float((hv / 7) % 17) / 100.0
     var tint := Color(v * (1.0 + float((hv / 3) % 5 - 2) * 0.012), v, v * (1.0 - float((hv / 5) % 5 - 2) * 0.012))
-    var ox: float = float(TILE) / 2.0 - w / 2.0
-    ci.draw_texture_rect(t, Rect2(pos.x + ox + (w if fl < 0.0 else 0.0), pos.y + float(TILE) - h, w * fl, h), false, tint)
+    if flip:
+        # cermin lewat transform (lebar negatif di draw_texture_rect tidak dijamin tergambar di semua renderer)
+        ci.draw_set_transform(Vector2(pos.x + float(TILE) / 2.0, 0.0), 0.0, Vector2(-1.0, 1.0))
+        ci.draw_texture_rect(t, Rect2(-w / 2.0, pos.y + float(TILE) - h, w, h), false, tint)
+        ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+    else:
+        ci.draw_texture_rect(t, Rect2(pos.x + float(TILE) / 2.0 - w / 2.0, pos.y + float(TILE) - h, w, h), false, tint)
 
 
 func _tone_at(x: int, y: int) -> float:
