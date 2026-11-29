@@ -28,7 +28,7 @@ WASD/panah jalan, J/Spasi serang, K sihir, E aksi, I tas, 1/2 ramuan, Esc menu. 
 - Chunk tetap di-stream sesuai posisi pemain; collision hanya dibuat untuk ring chunk aktif. Titik spawn dunia dan populasi lokasi memakai sampel sel terbuka agar penggunaan memori terkendali.
 
 ## Zona Leveling (tempat berburu per level)
-Monster agresif sekarang dikumpulkan di 21 zona tetap (lingkaran ~6 tile) dengan rentang level sempit, jadi pemain
+Monster agresif sekarang dikumpulkan di 23 zona tetap (lingkaran ~6 tile) dengan rentang level sempit, jadi pemain
 baru maupun yang sudah tinggi selalu punya tempat leveling. Saat masuk zona muncul banner "Zona Leveling: nama (Lv a-b)".
 Respawn zona 45 detik. Sebaran acak di luar zona dikurangi jadi 35%.
 Semua diatur di tabel `ZONES` di `scripts/balance.gd` (posisi, level, isi monster); tidak perlu ubah kode lain.
@@ -36,6 +36,7 @@ Semua diatur di tabel `ZONES` di `scripts/balance.gd` (posisi, level, isi monste
 | Wilayah | Zona (level) |
 |---|---|
 | Hutan Greenwood (sekitar kerajaan hingga pedalaman) | Padang Slime 1-5, Hutan Goblin Muda 6-11, Lereng Serigala 12-18, Rawa Laba-laba 19-30, Gua Kelelawar 31-46, Hutan Beruang 47-66, Rimba Ogre 71-86, Gerbang Ent 87-100 |
-| Gurun (timur) | Oasis Ular 100-114, Reruntuhan Mumi 115-132, Lembah Kelabang 133-152, Kuburan Firaun 153-171, Badai Pasir 172-190 |
+| Gurun (barat) | Oasis Ular 100-114, Reruntuhan Mumi 115-132, Lembah Kelabang 133-152, Kuburan Firaun 153-171, Badai Pasir 172-190 |
 | Salju (utara) | Padang Salju 190-209, Hutan Beku 210-229, Gua Es 230-249, Puncak Badai 250-270 |
 | Gunung Api (selatan) | Kaki Gunung Api 270-289, Lembah Lava 290-309, Kawah Merah 310-329, Jantung Magma 330-350 |
+| Enchanted Forest (tenggara) | Tepi 570-610, Pedalaman 611-650 |
