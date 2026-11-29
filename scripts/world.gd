@@ -923,7 +923,7 @@ func _apron(ci: CanvasItem, cx: float, by: float, rx: float, col: Color, seed_v:
 
 func _dtex(path: String) -> Texture2D:
     if not _deco_tex.has(path):
-        _deco_tex[path] = load(path)
+        _deco_tex[path] = load(path) if ResourceLoader.exists(path) else null
     return _deco_tex[path]
 
 
