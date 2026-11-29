@@ -1765,10 +1765,11 @@ func _build_outpost(site: Vector2i, n_house: int, b: int, hamlet: bool, rng: Ran
         # Scatter props mengisi sudut kampung: pagar, batu hias, vegetasi, dan detail atlas biome.
         var scatter: Array = deco.get("scatter", [])
         if hamlet and not scatter.is_empty():
-            var scatter_count: int = mini(3, scatter.size())
+            var scatter_count: int = mini(5, scatter.size())
             for si in scatter_count:
                 var scatter_path: String = String(scatter[(site.x * 3 + site.y + si * 7) % scatter.size()])
-                var side_x: float = float((site.x + (2 if si % 2 == 0 else maxi(wdt - 2, 2))) * TILE + 16)
+                var spread: int = maxi(wdt - 3, 1)
+                var side_x: float = float((site.x + 1 + ((si * 7 + site.y) % spread)) * TILE + 16)
                 var side_y: float = float((site.y + 6 + si % 2) * TILE)
                 _put_near(scatter_path, side_x, side_y, deco_keep, 0.45, 1)
 
@@ -2439,8 +2440,6 @@ func _draw_cell(ci: CanvasItem, x: int, y: int) -> void:
             var nb: int = biome[idx(nx, ny)]
             if nb != b and nb != 0 and b != 0 and kind[idx(nx, ny)] != K.WATER:
                 _biome_edge(ci, pos, nb, d, hv)
-    if world_id == 0 and b == 0 and k == K.GROUND:
-        _town_sidewalk(ci, x, y, pos)
     if k == K.CLIFF:
         _draw_cliff(ci, x, y, pos, b, hv)
         return
