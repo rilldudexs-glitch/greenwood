@@ -61,8 +61,8 @@ const REG_SNOW := [Vector2(123, 0), Vector2(393, 0), Vector2(393, 57), Vector2(1
 const REG_DESERT := [Vector2(0, 72), Vector2(75, 70), Vector2(97, 121), Vector2(170, 123), Vector2(172, 173), Vector2(187, 213), Vector2(167, 200), Vector2(117, 193), Vector2(72, 227), Vector2(0, 233)]
 const REG_VOLCANO := [Vector2(57, 245), Vector2(103, 237), Vector2(227, 238), Vector2(233, 217), Vector2(333, 217), Vector2(333, 256), Vector2(57, 256)]
 const REG_ENCHANT := [Vector2(345, 158), Vector2(447, 130), Vector2(512, 128), Vector2(512, 256), Vector2(345, 256)]
-const TOWN_RX := 82.0
-const TOWN_RY := 70.0
+const TOWN_RX := 92.0
+const TOWN_RY := 78.0
 
 var world_id := 0
 var LAIRS: Array = []
@@ -533,8 +533,8 @@ func _generate() -> void:
         _place_town_houses(rng)
 
 
-# Perluasan kota utama: total 250 rumah termasuk plot inti yang sudah ditata manual.
-# Grid 5x5 tile menjaga gang kecil tetap tersambung; semua rumah memakai atlas town yang sama.
+# Perluasan ibu kota: target 650 rumah termasuk plot inti.
+# Lot 4x3 tile disusun dalam blok padat dengan gang lokal yang saling terhubung.
 func _place_town_houses(rng: RandomNumberGenerator) -> void:
     # Kota dibangun dari jaringan jalan terlebih dahulu, baru lot rumah ditempatkan.
     var target: int = 650
@@ -1311,7 +1311,7 @@ func _town_deco() -> void:
             ore.erase(ci2)
     for c in ring:
         var ci3: int = idx(c.x, c.y)
-        if kind[ci3] != K.GROUND:
+        if kind[ci3] != K.GROUND and kind[ci3] != K.DIRT:
             continue
         kind[ci3] = K.HOUSE
         _decal(T + "wall_tile.png", float(c.x * TILE + 16), float(c.y * TILE))
@@ -1325,8 +1325,8 @@ func _town_deco() -> void:
     var small_solid := ["barrel_1", "barrel_2", "crate_1", "crate_2", "crate_3", "basket", "bench", "trough", "cart", "planter", "hedge", "bush_1", "bush_2", "bush_3", "pine_1", "pine_2", "sign_1", "sign_2", "post", "notice", "clock", "cart2"]
     var flat := ["flw_1", "flw_2", "flw_3", "flw_4", "flw_5", "bed"]
     var wells := 0
-    for y in range(CENTER.y - 51, CENTER.y + 52):
-        for x in range(CENTER.x - 62, CENTER.x + 63):
+    for y in range(CENTER.y - int(TOWN_RY) + 3, CENTER.y + int(TOWN_RY) - 2):
+        for x in range(CENTER.x - int(TOWN_RX) + 3, CENTER.x + int(TOWN_RX) - 2):
             var ex2: float = float(x - CENTER.x) / (TOWN_RX - 2.5)
             var ey2: float = float(y - CENTER.y) / (TOWN_RY - 2.5)
             if ex2 * ex2 + ey2 * ey2 >= 1.0 or not in_bounds(Vector2i(x, y)):
@@ -1334,9 +1334,9 @@ func _town_deco() -> void:
             if kind[idx(x, y)] != K.GROUND:
                 continue
             var roll: float = r.randf()
-            if roll < 0.028:
+            if roll < 0.012:
                 _decal(T + flat[r.randi() % flat.size()] + ".png", float(x * TILE + 16), float(y * TILE))
-            elif roll < 0.073:
+            elif roll < 0.035:
                 var nm: String = small_solid[r.randi() % small_solid.size()]
                 _tp(T + nm + ".png", x, y, keep, 1)
     for i in 6:
