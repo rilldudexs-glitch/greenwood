@@ -706,6 +706,57 @@ func _place_town_houses(rng: RandomNumberGenerator) -> void:
             for xx in range(x0, x0 + 5):
                 _road(xx, y0 + 3)
 
+    # Pass ketiga mencari lot pada setiap tile yang masih kosong. Ini mengisi celah tidak beraturan
+    # tanpa menimpa jalan, rumah, plaza, air, atau area inti kerajaan.
+    for y0 in range(y_min, y_max - 3):
+        if houses.size() >= target:
+            break
+        for x0 in range(x_min, x_max - 4):
+            if houses.size() >= target:
+                break
+            if absi(x0 + 2 - CENTER.x) < 20 and absi(y0 + 1 - CENTER.y) < 30:
+                continue
+            var ex_dense: float = float(x0 + 2 - CENTER.x) / (TOWN_RX - 2.0)
+            var ey_dense: float = float(y0 + 1 - CENTER.y) / (TOWN_RY - 2.0)
+            if ex_dense * ex_dense + ey_dense * ey_dense > 0.92:
+                continue
+            var fits_irregular := true
+            for yy in range(y0, y0 + 3):
+                for xx in range(x0, x0 + 4):
+                    if not in_bounds(Vector2i(xx, yy)) or biome[idx(xx, yy)] != 0 or kind[idx(xx, yy)] != K.GROUND:
+                        fits_irregular = false
+                        break
+                if not fits_irregular:
+                    break
+            if not fits_irregular:
+                continue
+            var seed_irregular: int = _h(x0, y0, 211)
+            var no_irregular: int = int(TOWN_HOUSE_POOL[(houses.size() * 13 + seed_irregular) % TOWN_HOUSE_POOL.size()])
+            var dx_irregular: int = absi(x0 - CENTER.x)
+            var dy_irregular: int = absi(y0 - CENTER.y)
+            var district_irregular: String = "residential"
+            if dx_irregular < 34 and dy_irregular < 38:
+                district_irregular = "market"
+            elif y0 > CENTER.y + 22:
+                district_irregular = "outer"
+            elif x0 < CENTER.x - 30:
+                district_irregular = "craft_west"
+            elif x0 > CENTER.x + 30:
+                district_irregular = "craft_east"
+            for yy in range(y0, y0 + 3):
+                for xx in range(x0, x0 + 4):
+                    kind[idx(xx, yy)] = K.HOUSE
+            houses.append({
+                "x": x0, "y": y0, "w": 4, "h": 3,
+                "kind": "house", "variant": seed_irregular % 5,
+                "spr": "res://assets/town/house_%02d.png" % no_irregular,
+                "district": district_irregular
+            })
+            for yy in range(y0, y0 + 3):
+                _road(x0 + 4, yy)
+            for xx in range(x0, x0 + 5):
+                _road(xx, y0 + 3)
+
     if houses.size() < target:
         push_warning("Ibu kota hanya berhasil menempatkan %d dari target %d rumah" % [houses.size(), target])
 
