@@ -2473,16 +2473,40 @@ func _is_hill(x: int, y: int) -> bool:
 # mengikuti warna biome tanpa menambah node atau animasi.
 func _draw_hill(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int, hv: int) -> void:
     var base: Color = MAP_COL[b]
+    var surface: Color = base.lightened(0.10)
+    var accent: Color = base.lightened(0.34)
+    match b:
+        0, 1, 8, 9, 10, 14:
+            surface = base.lerp(Color(0.24, 0.48, 0.22), 0.28)
+            accent = Color(0.63, 0.76, 0.43, 0.85)
+        2:
+            surface = base.lerp(Color(0.82, 0.65, 0.38), 0.24)
+            accent = Color(1.0, 0.86, 0.58, 0.9)
+        3:
+            surface = base.lerp(Color(0.83, 0.91, 0.98), 0.30)
+            accent = Color(1.0, 1.0, 1.0, 0.95)
+        4:
+            surface = base.lerp(Color(0.34, 0.12, 0.10), 0.25)
+            accent = Color(1.0, 0.48, 0.18, 0.85)
+        5, 6, 7:
+            surface = base.lerp(Color(0.12, 0.12, 0.22), 0.25)
+            accent = Color(0.62, 0.48, 0.82, 0.75)
+        11, 13, 15:
+            surface = base.lerp(Color(0.22, 0.58, 0.68), 0.22)
+            accent = Color(0.65, 0.92, 1.0, 0.85)
+        12:
+            surface = base.lerp(Color(0.48, 0.39, 0.30), 0.25)
+            accent = Color(0.83, 0.72, 0.55, 0.8)
     var top_open: bool = not _is_hill(x, y - 1)
     var left_open: bool = not _is_hill(x - 1, y)
     var right_open: bool = not _is_hill(x + 1, y)
     var bottom_open: bool = not _is_hill(x, y + 1)
-    ci.draw_rect(Rect2(pos, Vector2(TILE, TILE)), base.lightened(0.10))
+    ci.draw_rect(Rect2(pos, Vector2(TILE, TILE)), surface)
     if top_open:
-        ci.draw_rect(Rect2(pos.x + 1, pos.y + 1, TILE - 2, 3), base.lightened(0.34))
+        ci.draw_rect(Rect2(pos.x + 1, pos.y + 1, TILE - 2, 3), accent)
         ci.draw_line(pos + Vector2(3, 6), pos + Vector2(TILE - 4, 6), Color(1, 1, 1, 0.16), 1.0)
     if left_open:
-        ci.draw_rect(Rect2(pos.x, pos.y, 2, TILE), base.lightened(0.16))
+        ci.draw_rect(Rect2(pos.x, pos.y, 2, TILE), surface.lightened(0.16))
     if right_open:
         ci.draw_rect(Rect2(pos.x + TILE - 3, pos.y, 3, TILE), Color(0, 0, 0, 0.13))
     if bottom_open:
@@ -2490,7 +2514,7 @@ func _draw_hill(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int, hv: int) -
         ci.draw_rect(Rect2(pos.x, pos.y + TILE - 8, TILE, 8), face)
         ci.draw_rect(Rect2(pos.x, pos.y + TILE - 8, TILE, 2), base.lightened(0.18))
         ci.draw_line(pos + Vector2(2, TILE - 3), pos + Vector2(TILE - 2, TILE - 3), Color(0, 0, 0, 0.22), 1.0)
-    # Guratan kontur tipis dan batu kecil deterministik, bukan objek bergerak.
+    # Detail permukaan kecil mengikuti karakter biome, semuanya statis dan deterministik.
     if hv % 11 == 0:
         var sx: float = pos.x + float((hv >> 4) % 20) + 5.0
         var sy: float = pos.y + float((hv >> 9) % 12) + 9.0
@@ -2499,6 +2523,22 @@ func _draw_hill(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int, hv: int) -
         var rx: float = pos.x + float((hv >> 7) % 20) + 5.0
         var ry: float = pos.y + float((hv >> 12) % 16) + 8.0
         ci.draw_rect(Rect2(rx, ry, 3, 2), base.darkened(0.28))
+    if b == 3 and hv % 5 == 0:
+        var sx2: float = pos.x + float((hv >> 5) % 22) + 4.0
+        var sy2: float = pos.y + float((hv >> 10) % 20) + 5.0
+        ci.draw_circle(Vector2(sx2, sy2), 1.2, Color(1, 1, 1, 0.75))
+    elif b == 4 and hv % 7 == 0:
+        var cx2: float = pos.x + float((hv >> 6) % 20) + 5.0
+        var cy2: float = pos.y + float((hv >> 11) % 18) + 7.0
+        ci.draw_line(Vector2(cx2, cy2), Vector2(cx2 + 3, cy2 + 4), Color(1.0, 0.42, 0.12, 0.75), 1.0)
+    elif (b == 8 or b == 9 or b == 10) and hv % 9 == 0:
+        var fx: float = pos.x + float((hv >> 4) % 22) + 4.0
+        var fy: float = pos.y + float((hv >> 9) % 18) + 7.0
+        ci.draw_circle(Vector2(fx, fy), 1.0, accent)
+    elif (b == 11 or b == 13 or b == 15) and hv % 13 == 0:
+        var gx: float = pos.x + float((hv >> 3) % 22) + 4.0
+        var gy: float = pos.y + float((hv >> 8) % 18) + 7.0
+        ci.draw_line(Vector2(gx, gy + 3), Vector2(gx + 2, gy - 2), accent, 1.0)
 
 
 # Tebing penghalang: tembok batu 2 baris. Baris atas = permukaan, baris bawah = dinding bergaris.
@@ -2570,6 +2610,22 @@ func _shore(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int) -> void:
                 ci.draw_circle(lc + Vector2(-1, -1), 1.6, Color(1.0, 0.6, 0.75))
         elif hv % 11 == 0:
             ci.draw_line(pos + Vector2(6, 16), pos + Vector2(14, 16), Color(1, 1, 1, 0.16), 1.0)
+    # Kilau air dan butiran tepian dibedakan menurut jenis perairan biome.
+    if land > 0 and hv % 3 == 0:
+        var wx: float = pos.x + float((hv >> 5) % 18) + 6.0
+        var wy: float = pos.y + float((hv >> 10) % 20) + 6.0
+        var foam := Color(0.88, 0.96, 1.0, 0.48)
+        if b == 2:
+            foam = Color(0.94, 0.79, 0.52, 0.58)
+        elif b == 3:
+            foam = Color(1.0, 1.0, 1.0, 0.72)
+        elif b == 4:
+            foam = Color(1.0, 0.62, 0.24, 0.58)
+        elif b == 13:
+            foam = Color(0.55, 1.0, 0.94, 0.62)
+        ci.draw_line(Vector2(wx, wy), Vector2(wx + 4.0, wy - 1.0), foam, 1.0)
+        if hv % 2 == 0:
+            ci.draw_circle(Vector2(wx + 6.0, wy + 2.0), 1.0, foam)
 
 
 # Transisi tepi jalan: tanah dasar biome "merembes" ke pinggir tile jalan dengan bentuk bergerigi.
