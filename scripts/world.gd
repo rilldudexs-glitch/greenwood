@@ -16,7 +16,7 @@ const CHUNK_PX := CH * TILE            # 512 px
 const BAKE_PER_FRAME := 2              # chunk yang digambar per frame saat loading
 const CENTER := Vector2i(512, 512)
 const OLD_C := Vector2i(64, 48)        # pusat koordinat desain desa lama
-const VO := Vector2i(192, 80)           # = CENTER - OLD_C
+const VO := Vector2i(448, 464)          # = CENTER - OLD_C
 # Pengaturan streaming chunk: hanya chunk di sekitar pemain yang ada di memori
 const STREAM_LOAD := 1                 # bake chunk dalam jarak ini (satuan chunk)
 const STREAM_KEEP := 2                 # buang chunk yang lebih jauh dari ini
@@ -441,7 +441,7 @@ func _generate() -> void:
             var r1: float = float(hv % 1000) / 1000.0
             var r2: float = float((hv / 1000) % 1000) / 1000.0
             var nv: float = _noise_tree.get_noise_2d(x, y)
-            var meadow_v: float = _noise_meadow.get_noise_2d(x, y)
+            var meadow_v: float = _noise_meadow.get_noise_2d(x, y) if b == 1 else 0.0
             var p_tree := 0.0
             var p_bush := 0.0
             var p_rock := 0.0
