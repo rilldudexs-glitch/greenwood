@@ -2420,6 +2420,7 @@ func _draw_cell(ci: CanvasItem, x: int, y: int) -> void:
                 ci.draw_texture(dl[hv % dl.size()], pos)
                 _dirt_edges(ci, x, y, pos, b, hv)
                 _road_fringe(ci, x, y, pos, b, hv)
+                _biome_road_detail(ci, x, y, pos, b, hv)
             return
         K.PLAZA:
             ci.draw_texture(plaza_tex, pos)
@@ -2449,6 +2450,7 @@ func _draw_cell(ci: CanvasItem, x: int, y: int) -> void:
         K.GROUND, K.STUMP:
             _decor(ci, b, pos, hv)
             _decor_extra(ci, b, pos, x, y)
+            _biome_sidewalk(ci, x, y, pos, b, hv)
             if k == K.STUMP:
                 Art.draw_stump(ci, pos + Vector2(16, 16))
         K.TREE:
@@ -2716,6 +2718,121 @@ func _town_sidewalk(ci: CanvasItem, x: int, y: int, pos: Vector2) -> void:
     if get_kind(Vector2i(x + 1, y)) == K.DIRT or get_kind(Vector2i(x + 1, y)) == K.PLAZA:
         ci.draw_rect(Rect2(pos.x + TILE - 5, pos.y, 5, TILE), stone)
         ci.draw_rect(Rect2(pos.x + TILE - 5, pos.y, 1, TILE), seam)
+
+
+# Detail jalan universal: batu pijakan, bekas roda, dan bahu jalan mengikuti biome.
+# Semua bentuk deterministik dan digambar saat bake chunk; tidak membuat node tambahan.
+func _biome_road_detail(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int, hv: int) -> void:
+    var edge := Color(0.28, 0.22, 0.16, 0.42)
+    var light := Color(0.78, 0.69, 0.52, 0.30)
+    var mark := Color(0.38, 0.31, 0.23, 0.28)
+    match b:
+        2:
+            edge = Color(0.52, 0.37, 0.20, 0.42)
+            light = Color(0.98, 0.82, 0.53, 0.34)
+            mark = Color(0.68, 0.51, 0.30, 0.32)
+        3:
+            edge = Color(0.43, 0.50, 0.60, 0.42)
+            light = Color(1.0, 1.0, 1.0, 0.48)
+            mark = Color(0.76, 0.86, 0.96, 0.44)
+        4:
+            edge = Color(0.18, 0.08, 0.08, 0.55)
+            light = Color(1.0, 0.42, 0.16, 0.34)
+            mark = Color(0.10, 0.06, 0.08, 0.50)
+        5, 6, 7, 12:
+            edge = Color(0.16, 0.14, 0.24, 0.52)
+            light = Color(0.64, 0.55, 0.82, 0.30)
+            mark = Color(0.08, 0.07, 0.14, 0.40)
+        8, 9, 10, 14:
+            edge = Color(0.18, 0.32, 0.20, 0.42)
+            light = Color(0.70, 0.82, 0.48, 0.32)
+            mark = Color(0.24, 0.38, 0.22, 0.30)
+        11, 13, 15:
+            edge = Color(0.10, 0.28, 0.34, 0.48)
+            light = Color(0.62, 0.94, 1.0, 0.38)
+            mark = Color(0.08, 0.20, 0.28, 0.42)
+    # Bahu jalan gelap tipis di sisi yang berbatasan dengan tanah.
+    if not _is_path(x - 1, y):
+        ci.draw_rect(Rect2(pos.x, pos.y + 2, 2, TILE - 4), edge)
+    if not _is_path(x + 1, y):
+        ci.draw_rect(Rect2(pos.x + TILE - 2, pos.y + 2, 2, TILE - 4), edge)
+    if not _is_path(x, y - 1):
+        ci.draw_rect(Rect2(pos.x + 2, pos.y, TILE - 4, 2), edge)
+    if not _is_path(x, y + 1):
+        ci.draw_rect(Rect2(pos.x + 2, pos.y + TILE - 2, TILE - 4, 2), edge)
+    # Variasi paving/jejak roda kecil, jarang agar tekstur jalan tetap terbaca.
+    if hv % 5 == 0:
+        var px: float = pos.x + float((hv >> 4) % 20) + 6.0
+        var py: float = pos.y + float((hv >> 9) % 20) + 6.0
+        ci.draw_rect(Rect2(px, py, 4, 2), mark)
+        ci.draw_line(Vector2(px, py), Vector2(px + 3, py), light, 1.0)
+    if hv % 13 == 0:
+        var sx: float = pos.x + float((hv >> 6) % 22) + 5.0
+        var sy: float = pos.y + float((hv >> 11) % 22) + 5.0
+        ci.draw_rect(Rect2(sx, sy, 2, 2), light)
+
+
+# Trotoar/bahu jalan ringan untuk seluruh biome, bukan hanya ibu kota.
+func _biome_sidewalk(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int, hv: int) -> void:
+    var north: bool = _is_path(x, y - 1)
+    var south: bool = _is_path(x, y + 1)
+    var west: bool = _is_path(x - 1, y)
+    var east: bool = _is_path(x + 1, y)
+    if not (north or south or west or east):
+        return
+    var stone := Color(0.48, 0.46, 0.41, 0.86)
+    var seam := Color(0.20, 0.20, 0.20, 0.72)
+    var hi := Color(0.78, 0.74, 0.65, 0.62)
+    match b:
+        2:
+            stone = Color(0.67, 0.54, 0.37, 0.88)
+            seam = Color(0.36, 0.27, 0.18, 0.70)
+            hi = Color(0.91, 0.78, 0.57, 0.60)
+        3:
+            stone = Color(0.72, 0.80, 0.89, 0.90)
+            seam = Color(0.40, 0.49, 0.60, 0.72)
+            hi = Color(0.98, 1.0, 1.0, 0.76)
+        4:
+            stone = Color(0.27, 0.20, 0.22, 0.90)
+            seam = Color(0.10, 0.07, 0.08, 0.78)
+            hi = Color(0.78, 0.34, 0.18, 0.54)
+        5, 6, 7, 12:
+            stone = Color(0.34, 0.31, 0.43, 0.90)
+            seam = Color(0.13, 0.12, 0.20, 0.78)
+            hi = Color(0.68, 0.62, 0.82, 0.62)
+        8, 9, 10, 14:
+            stone = Color(0.39, 0.52, 0.36, 0.88)
+            seam = Color(0.18, 0.30, 0.18, 0.72)
+            hi = Color(0.73, 0.82, 0.55, 0.62)
+        11, 13, 15:
+            stone = Color(0.34, 0.57, 0.62, 0.90)
+            seam = Color(0.12, 0.29, 0.34, 0.76)
+            hi = Color(0.72, 0.96, 0.96, 0.68)
+    if north:
+        ci.draw_rect(Rect2(pos.x, pos.y, TILE, 5), stone)
+        ci.draw_rect(Rect2(pos.x, pos.y + 4, TILE, 1), seam)
+        ci.draw_line(pos + Vector2(1, 1), pos + Vector2(TILE - 1, 1), hi, 1.0)
+    if south:
+        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 5, TILE, 5), stone)
+        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 5, TILE, 1), seam)
+    if west:
+        ci.draw_rect(Rect2(pos.x, pos.y, 5, TILE), stone)
+        ci.draw_rect(Rect2(pos.x + 4, pos.y, 1, TILE), seam)
+    if east:
+        ci.draw_rect(Rect2(pos.x + TILE - 5, pos.y, 5, TILE), stone)
+        ci.draw_rect(Rect2(pos.x + TILE - 5, pos.y, 1, TILE), seam)
+    # Celah batu dan aksen khas medan, satu detail kecil tiap beberapa tile.
+    if hv % 7 == 0:
+        var sx: float = pos.x + float((hv >> 3) % 22) + 5.0
+        var sy: float = pos.y + float((hv >> 8) % 22) + 5.0
+        ci.draw_rect(Rect2(sx, sy, 2, 1), seam)
+    if b == 3 and hv % 9 == 0:
+        ci.draw_circle(pos + Vector2(25, 5), 1.2, Color(1, 1, 1, 0.85))
+    elif b == 2 and hv % 11 == 0:
+        ci.draw_rect(Rect2(pos.x + 24, pos.y + 24, 2, 2), Color(0.75, 0.56, 0.32, 0.8))
+    elif (b == 8 or b == 9 or b == 10) and hv % 13 == 0:
+        ci.draw_circle(pos + Vector2(25, 6), 1.2, Color(0.65, 0.78, 0.42, 0.8))
+
 
 
 # Bibir jalan kota diberi garis batu tipis agar pertemuan jalan dan trotoar tidak terputus.
