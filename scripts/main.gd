@@ -353,9 +353,10 @@ func _spawn_npcs() -> void:
 			_add_npc("c_queen", world.find_open(Vector2i(gx + 3, gy + 3)))
 	var vr := RandomNumberGenerator.new()
 	vr.seed = int(Game.world_seed) + 5151
-	for i in (46 if world.world_id == 0 else 10):
+	# Penduduk ibu kota: cukup ramai, tetapi jumlahnya dibatasi untuk perangkat low-end.
+	for i in (72 if world.world_id == 0 else 10):
 		_add_npc("villager", world.random_pos_in_biome(0, Vector2.ZERO, 0.0, vr))
-	# kastil gurun & hutan elf: penduduk tambahan di sekitar kastil supaya ramai
+	# Kastil gurun & hutan elf memiliki penghuni tambahan di sekitar gerbang.
 	for cs3 in world.castles:
 		var cb3: int = int(cs3["biome"])
 		if cb3 != 2 and cb3 != 8:
@@ -364,20 +365,46 @@ func _spawn_npcs() -> void:
 			var ox: int = int(cs3["x"]) + int(cs3["w"]) / 2 + vr.randi_range(-12, 12)
 			var oy: int = int(cs3["y"]) + int(cs3["h"]) + vr.randi_range(2, 9)
 			_add_npc("villager", world.find_open(Vector2i(ox, oy)))
-	# Penduduk di tiap perumahan/gubuk luar desa: satu warga per rumah di perumahan, separuh gubuk dihuni.
+	# Warga permukiman luar desa dipilih dari rumah yang tersedia, bukan satu NPC per rumah.
+	# Batas per biome mencegah ribuan node NPC ketika jumlah rumah diperbesar.
+	# Gunung Api dikecualikan dari penduduk biasa; hanya tokoh khusus/ekspedisi yang boleh ada.
 	var hr := RandomNumberGenerator.new()
 	hr.seed = int(Game.world_seed) + 9393 + world.world_id * 11
+	var homes_by_biome: Dictionary = {}
 	for hs2 in world.houses:
 		if not hs2.has("biome"):
 			continue
+		var home_biome: int = int(hs2["biome"])
+		if home_biome == 4:
+			continue
 		if String(hs2["kind"]) == "hut" and hr.randf() < 0.5:
 			continue
-		_add_npc("villager", world.find_open(Vector2i(int(hs2["x"]) + 2, int(hs2["y"]) + 5)))
-	# Penduduk di desa-desa kecil World 1 dan World 2.
-	for b in range(5, 15):
+		if not homes_by_biome.has(home_biome):
+			homes_by_biome[home_biome] = []
+		homes_by_biome[home_biome].append(hs2)
+	for biome_key in homes_by_biome.keys():
+		var home_biome: int = int(biome_key)
+		var homes: Array = homes_by_biome[home_biome]
+		homes.shuffle()
+		var resident_cap: int = 14
+		match home_biome:
+			1:
+				resident_cap = 24
+			2, 3:
+				resident_cap = 20
+			8:
+				resident_cap = 22
+			_:
+				resident_cap = 14
+		for hi in mini(resident_cap, homes.size()):
+			var hs3: Dictionary = homes[hi]
+			_add_npc("villager", world.find_open(Vector2i(int(hs3["x"]) + 2, int(hs3["y"]) + 5)))
+	# Setiap biome ekspansi tetap mendapat beberapa warga tetap sebagai penanda permukiman.
+	for b in range(5, 16):
 		if not world.has_biome(b):
 			continue
-		for j in 2:
+		var extra_count: int = 8 if b == 8 else 5
+		for j in extra_count:
 			_add_npc("villager", world.random_pos_in_biome(b, world.spawn_point(), 900.0))
 
 
