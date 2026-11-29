@@ -61,6 +61,7 @@ const REG_SNOW := [Vector2(123, 0), Vector2(393, 0), Vector2(393, 57), Vector2(1
 const REG_DESERT := [Vector2(0, 72), Vector2(75, 70), Vector2(97, 121), Vector2(170, 123), Vector2(172, 173), Vector2(187, 213), Vector2(167, 200), Vector2(117, 193), Vector2(72, 227), Vector2(0, 233)]
 const REG_VOLCANO := [Vector2(57, 245), Vector2(103, 237), Vector2(227, 238), Vector2(233, 217), Vector2(333, 217), Vector2(333, 256), Vector2(57, 256)]
 const REG_ENCHANT := [Vector2(345, 158), Vector2(447, 130), Vector2(512, 128), Vector2(512, 256), Vector2(345, 256)]
+const PORTAL_ART := {2: "shadow", 3: "undefined", 4: "abyssal", 5: "sakura", 6: "mushroom"}   # World ke-N -> tema aset portal (assets/portals)
 const TOWN_RX := 36.0
 const TOWN_RY := 32.0
 
@@ -535,6 +536,7 @@ func _generate() -> void:
     _place_castles(rng)          # kastil dulu (di pusat tiap biome), lalu pos/perumahan menjauhinya
     if world_id == 0:
         _town_deco()
+    _portal_deco()
     _place_shortcuts(rng)
     _place_outposts(rng)
     _thin_thickets()
@@ -1242,6 +1244,71 @@ func _town_deco() -> void:
     castle_props.sort_custom(func(a, c): return float(a["by"]) < float(c["by"]))
 
 
+# ------------------------------------------------------------------ portal bertema
+func _portal_key(pt: Dictionary) -> String:
+    var w: int = int(pt["to"]) if world_id == 0 else world_id
+    var key: String = String(PORTAL_ART.get(w, ""))
+    if key != "" and ResourceLoader.exists("res://assets/portals/%s.png" % key):
+        return key
+    return ""
+
+
+func _portal_deco() -> void:
+    var keep: Array = []
+    var r := RandomNumberGenerator.new()
+    r.seed = 31337 + sd
+    for pt in portals():
+        var key: String = _portal_key(pt)
+        if key == "":
+            continue
+        var A := "res://assets/portals/"
+        var c: Vector2i = pt["cell"]
+        var ctr: Vector2 = cell_center(c)
+        var pl: Texture2D = _dtex(A + key + "_plat.png")
+        if pl != null:
+            _decal(A + key + "_plat.png", ctr.x, ctr.y + 10.0 - pl.get_height() / 2.0)
+        var mt: Texture2D = _dtex(A + key + ".png")
+        var wby: float = ctr.y + 30.0
+        castle_props.append({"t": A + key + ".png", "p": Vector2(ctr.x - mt.get_width() / 2.0, wby - mt.get_height()), "s": mt.get_size(), "by": wby})
+        light_points.append(Vector2(ctr.x, ctr.y - 6.0))
+        keep.append(Rect2(ctr.x - 60.0, ctr.y - 40.0, 120.0, 70.0))
+        # tiang/obelisk mengapit, panji, lalu hiasan bertema tersebar di sekeliling
+        var pil: Array = []
+        for n in ["p1", "p2", "p3"]:
+            if ResourceLoader.exists(A + key + "_" + n + ".png"):
+                pil.append(A + key + "_" + n + ".png")
+        var lamps: Array = []
+        for sn in ["t1", "c1", "l1", "l2", "l3"]:
+            var sf: String = A + "special_" + key + "_" + sn + ".png"
+            if ResourceLoader.exists(sf):
+                lamps.append(sf)
+        if not pil.is_empty():
+            _tp_abs(pil[0], c.x - 5, c.y + 2, keep)
+            _tp_abs(pil[pil.size() - 1], c.x + 5, c.y + 2, keep)
+            _tp_abs(pil[pil.size() / 2], c.x - 7, c.y + 5, keep)
+            _tp_abs(pil[(pil.size() + 1) / 2 % pil.size()], c.x + 7, c.y + 5, keep)
+        var bn: String = A + key + "_ban.png"
+        _tp_abs(bn, c.x - 3, c.y + 5, keep)
+        _tp_abs(bn, c.x + 3, c.y + 5, keep)
+        for li in lamps.size():
+            var ang: float = TAU * (float(li) + 0.5) / float(maxi(lamps.size(), 1)) * 0.5 + 0.4
+            _tp_abs(String(lamps[li]), c.x + int(round(cos(ang) * 7.0)) * (1 if li % 2 == 0 else -1), c.y + 1 + li * 2, keep)
+        var decs: Array = []
+        for n in ["d1", "d2", "d3", "d4", "d5"]:
+            if ResourceLoader.exists(A + key + "_" + n + ".png"):
+                decs.append(A + key + "_" + n + ".png")
+        if not decs.is_empty():
+            for k in 12:
+                var ang2: float = r.randf() * TAU
+                var dist: float = r.randf_range(6.0, 11.0)
+                _tp_abs(String(decs[r.randi() % decs.size()]), c.x + int(round(cos(ang2) * dist)), c.y + int(round(sin(ang2) * dist * 0.8)), keep)
+    castle_props.sort_custom(func(a, c2): return float(a["by"]) < float(c2["by"]))
+
+
+func _tp_abs(path: String, tx: int, ty: int, keep: Array) -> bool:
+    return _put_near(path, float(tx * TILE + 16), float((ty + 1) * TILE), keep, -1.0, 1)
+
+
 func _castle_gate(i: int) -> Vector2:
     var cs: Dictionary = castles[i]
     return Vector2(int(cs["x"]) + int(cs["w"]) / 2 - 1, int(cs["y"]) + int(cs["h"]) + 3)
@@ -1938,6 +2005,9 @@ func _draw_structures(ci: CanvasItem, area: Rect2) -> void:
     for pt in portals():
         var portal: Vector2 = cell_center(pt["cell"])
         if not Rect2(portal - Vector2(100, 100), Vector2(200, 200)).intersects(area):
+            continue
+        if _portal_key(pt) != "":
+            ci.draw_string(ThemeDB.fallback_font, portal + Vector2(-90, 66), String(pt["label"]), HORIZONTAL_ALIGNMENT_CENTER, 180, 12, Color(0.85, 0.95, 1.0))
             continue
         ci.draw_arc(portal, 52.0, 0.0, TAU, 48, Color(0.35, 0.85, 1.0, 0.95), 7.0)
         ci.draw_arc(portal, 39.0, 0.0, TAU, 48, Color(0.62, 0.38, 1.0, 0.9), 3.0)
