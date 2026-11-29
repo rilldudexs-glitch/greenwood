@@ -836,23 +836,27 @@ func _relief_ok(x: int, y: int, margin: int) -> bool:
     return true
 
 
-# Dataran tinggi (hiasan): bercak bukit dari noise; sisi selatan tampak seperti tebing, tapi tetap bisa dilewati.
+# Kontur bukit dekoratif yang tetap bisa dilewati. Noise skala besar membentuk
+# punggung bukit menyambung; noise kecil memecah tepinya agar tidak kotak.
 func _place_hills() -> void:
     hill = PackedByteArray()
     hill.resize(W * H)
-    var nz := FastNoiseLite.new()
-    nz.seed = sd + 41
-    nz.frequency = 0.04
-    # tentukan dulu semua sel bukit, baru dipasang (kalau langsung dipasang, sel tetangga yang sudah CLIFF
-    # membuat _relief_ok menolak sel berikutnya, sehingga bukit hanya jadi titik-titik terpisah)
-    var cells: Array = []
-    for y in range(6, H - 6):
-        for x in range(6, W - 6):
-            if nz.get_noise_2d(x, y) > 0.27 and _relief_ok(x, y, 2):
-                cells.append(idx(x, y))
-    for ci in cells:
-        kind[ci] = K.CLIFF       # bukit padat (tidak bisa dinaiki)
-        ore.erase(ci)
+    var broad := FastNoiseLite.new()
+    broad.seed = sd + 41
+    broad.frequency = 0.022
+    broad.fractal_octaves = 3
+    broad.fractal_gain = 0.55
+    var detail := FastNoiseLite.new()
+    detail.seed = sd + 143
+    detail.frequency = 0.085
+    for y in range(7, H - 7):
+        for x in range(7, W - 7):
+            if not _relief_ok(x, y, 1):
+                continue
+            var large: float = broad.get_noise_2d(x, y)
+            var small: float = detail.get_noise_2d(x, y)
+            if large > 0.12 and small > -0.48:
+                hill[idx(x, y)] = 1
 
 
 # Punggung tebing (menghalangi): tembok pendek 2 baris dengan celah, supaya peta terasa bertingkat tanpa menutup jalan.
@@ -2465,24 +2469,36 @@ func _is_hill(x: int, y: int) -> bool:
     return x >= 0 and y >= 0 and x < W and y < H and hill.size() == W * H and hill[idx(x, y)] == 1
 
 
-# Dataran tinggi: permukaan lebih terang, bibir terang di utara, dinding tebing di selatan, bayangan di sisi barat/timur.
+# Kontur permukaan: bibir atas, sisi teduh, garis lapisan tanah, dan aksen kecil
+# mengikuti warna biome tanpa menambah node atau animasi.
 func _draw_hill(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int, hv: int) -> void:
-    ci.draw_rect(Rect2(pos, Vector2(TILE, TILE)), Color(1.0, 0.98, 0.85, 0.10))
     var base: Color = MAP_COL[b]
-    if not _is_hill(x, y - 1):
-        ci.draw_rect(Rect2(pos.x, pos.y, TILE, 2), Color(1, 1, 0.9, 0.35))
-    if not _is_hill(x - 1, y):
-        ci.draw_rect(Rect2(pos.x, pos.y, 2, TILE), Color(1, 1, 0.9, 0.2))
-    if not _is_hill(x + 1, y):
-        ci.draw_rect(Rect2(pos.x + TILE - 3, pos.y, 3, TILE), Color(0, 0, 0, 0.16))
-    if not _is_hill(x, y + 1):
-        var face: Color = base.darkened(0.5)
-        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 10, TILE, 10), face)
-        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 10, TILE, 2), base.lightened(0.25))
-        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 2, TILE, 2), Color(0, 0, 0, 0.35))
-        for j in 3:
-            var cx: float = pos.x + float((hv >> (j * 3)) % 26) + 3.0
-            ci.draw_line(Vector2(cx, pos.y + TILE - 8), Vector2(cx, pos.y + TILE - 3), face.darkened(0.3), 1.0)
+    var top_open: bool = not _is_hill(x, y - 1)
+    var left_open: bool = not _is_hill(x - 1, y)
+    var right_open: bool = not _is_hill(x + 1, y)
+    var bottom_open: bool = not _is_hill(x, y + 1)
+    ci.draw_rect(Rect2(pos, Vector2(TILE, TILE)), base.lightened(0.10))
+    if top_open:
+        ci.draw_rect(Rect2(pos.x + 1, pos.y + 1, TILE - 2, 3), base.lightened(0.34))
+        ci.draw_line(pos + Vector2(3, 6), pos + Vector2(TILE - 4, 6), Color(1, 1, 1, 0.16), 1.0)
+    if left_open:
+        ci.draw_rect(Rect2(pos.x, pos.y, 2, TILE), base.lightened(0.16))
+    if right_open:
+        ci.draw_rect(Rect2(pos.x + TILE - 3, pos.y, 3, TILE), Color(0, 0, 0, 0.13))
+    if bottom_open:
+        var face: Color = base.darkened(0.34)
+        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 8, TILE, 8), face)
+        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 8, TILE, 2), base.lightened(0.18))
+        ci.draw_line(pos + Vector2(2, TILE - 3), pos + Vector2(TILE - 2, TILE - 3), Color(0, 0, 0, 0.22), 1.0)
+    # Guratan kontur tipis dan batu kecil deterministik, bukan objek bergerak.
+    if hv % 11 == 0:
+        var sx: float = pos.x + float((hv >> 4) % 20) + 5.0
+        var sy: float = pos.y + float((hv >> 9) % 12) + 9.0
+        ci.draw_line(Vector2(sx, sy), Vector2(sx + 5, sy - 1), base.darkened(0.22), 1.0)
+    if hv % 37 == 0:
+        var rx: float = pos.x + float((hv >> 7) % 20) + 5.0
+        var ry: float = pos.y + float((hv >> 12) % 16) + 8.0
+        ci.draw_rect(Rect2(rx, ry, 3, 2), base.darkened(0.28))
 
 
 # Tebing penghalang: tembok batu 2 baris. Baris atas = permukaan, baris bawah = dinding bergaris.
