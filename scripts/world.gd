@@ -61,8 +61,8 @@ const REG_SNOW := [Vector2(123, 0), Vector2(393, 0), Vector2(393, 57), Vector2(1
 const REG_DESERT := [Vector2(0, 72), Vector2(75, 70), Vector2(97, 121), Vector2(170, 123), Vector2(172, 173), Vector2(187, 213), Vector2(167, 200), Vector2(117, 193), Vector2(72, 227), Vector2(0, 233)]
 const REG_VOLCANO := [Vector2(57, 245), Vector2(103, 237), Vector2(227, 238), Vector2(233, 217), Vector2(333, 217), Vector2(333, 256), Vector2(57, 256)]
 const REG_ENCHANT := [Vector2(345, 158), Vector2(447, 130), Vector2(512, 128), Vector2(512, 256), Vector2(345, 256)]
-const TOWN_RX := 36.0
-const TOWN_RY := 32.0
+const TOWN_RX := 55.0
+const TOWN_RY := 46.0
 
 var world_id := 0
 var LAIRS: Array = []
@@ -476,8 +476,8 @@ func _generate() -> void:
             ai += 1
     # jalan melintang di depan rumah desa
     if world_id == 0:           # kota: bersihkan tumbuhan di dalam, lalu jalan melintang kedua + penghubung
-        for y in range(CENTER.y - 32, CENTER.y + 33):
-            for x in range(CENTER.x - 36, CENTER.x + 37):
+        for y in range(CENTER.y - 47, CENTER.y + 48):
+            for x in range(CENTER.x - 56, CENTER.x + 57):
                 var ddx: float = float(x - CENTER.x) / TOWN_RX
                 var ddy: float = float(y - CENTER.y) / TOWN_RY
                 if ddx * ddx + ddy * ddy < 1.0 and in_bounds(Vector2i(x, y)):
@@ -528,6 +528,54 @@ func _generate() -> void:
             _road(x0 + 1, yy2)
             _road(x0 + 2, yy2)
             yy2 += 1
+    if world_id == 0:
+        _place_town_houses(rng)
+
+
+# Perluasan kota utama: total 250 rumah termasuk plot inti yang sudah ditata manual.
+# Grid 5x5 tile menjaga gang kecil tetap tersambung; semua rumah memakai atlas town yang sama.
+func _place_town_houses(rng: RandomNumberGenerator) -> void:
+    var target: int = 250
+    var row: int = 0
+    for y0 in range(CENTER.y - 45, CENTER.y + 43, 5):
+        var stagger: int = 2 if row % 2 == 1 else 0
+        for x0 in range(CENTER.x - 55 + stagger, CENTER.x + 52, 5):
+            if houses.size() >= target:
+                return
+            # Sisakan pusat kota untuk kastil, gereja, alun-alun, dan jalan prosesi.
+            if absi(x0 + 2 - CENTER.x) < 17 and absi(y0 + 1 - CENTER.y) < 19:
+                continue
+            var fits: bool = true
+            for yy in range(y0, y0 + 3):
+                for xx in range(x0, x0 + 4):
+                    if not in_bounds(Vector2i(xx, yy)):
+                        fits = false
+                        break
+                    var ex: float = float(xx - CENTER.x) / (TOWN_RX - 2.0)
+                    var ey: float = float(yy - CENTER.y) / (TOWN_RY - 2.0)
+                    if ex * ex + ey * ey > 0.88 or biome[idx(xx, yy)] != 0 or kind[idx(xx, yy)] != K.GROUND:
+                        fits = false
+                        break
+                if not fits:
+                    break
+            if not fits:
+                continue
+            var variant_seed: int = _h(x0, y0, 37)
+            var house_no: int = int(TOWN_HOUSE_POOL[(houses.size() * 7 + variant_seed) % TOWN_HOUSE_POOL.size()])
+            var sprite_path: String = "res://assets/town/house_%02d.png" % house_no
+            for yy in range(y0, y0 + 3):
+                for xx in range(x0, x0 + 4):
+                    kind[idx(xx, yy)] = K.HOUSE
+            houses.append({"x": x0, "y": y0, "w": 4, "h": 3, "kind": "house", "variant": variant_seed % 5, "spr": sprite_path})
+            # Gang depan rumah dan lorong di sela blok, tanpa menimpa footprint bangunan.
+            _road(x0 + 1, y0 + 3)
+            _road(x0 + 2, y0 + 3)
+            _road(x0 + 4, y0 + 1)
+            _road(x0 + 4, y0 + 2)
+        row += 1
+    if houses.size() < target:
+        push_warning("Desa utama hanya berhasil menempatkan %d dari %d rumah" % [houses.size(), target])
+
     # lahan portal dibersihkan
     for pt in portals():
         var pc: Vector2i = pt["cell"]
@@ -1183,8 +1231,8 @@ func _town_deco() -> void:
     _try_any(T + "tower.png", [Vector2(cx0 - 24, CENTER.y + 22), Vector2(cx0 - 26, CENTER.y + 18), Vector2(cx0 - 22, CENTER.y + 24)], keep, 2, 0.8)
     # tembok keliling (elips) + ubin dasar; jalan tanah dibiarkan terbuka sebagai gerbang
     var ring: Array = []
-    for y in range(CENTER.y - 33, CENTER.y + 34):
-        for x in range(CENTER.x - 37, CENTER.x + 38):
+    for y in range(CENTER.y - 47, CENTER.y + 48):
+        for x in range(CENTER.x - 56, CENTER.x + 57):
             if not in_bounds(Vector2i(x, y)):
                 continue
             var ex: float = float(x - CENTER.x) / TOWN_RX
@@ -1214,8 +1262,8 @@ func _town_deco() -> void:
     var small_solid := ["barrel_1", "barrel_2", "crate_1", "crate_2", "crate_3", "basket", "bench", "trough", "cart", "planter", "hedge", "bush_1", "bush_2", "bush_3", "pine_1", "pine_2", "sign_1", "sign_2", "post", "notice", "clock", "cart2"]
     var flat := ["flw_1", "flw_2", "flw_3", "flw_4", "flw_5", "bed"]
     var wells := 0
-    for y in range(CENTER.y - 30, CENTER.y + 31):
-        for x in range(CENTER.x - 34, CENTER.x + 35):
+    for y in range(CENTER.y - 44, CENTER.y + 45):
+        for x in range(CENTER.x - 53, CENTER.x + 54):
             var ex2: float = float(x - CENTER.x) / (TOWN_RX - 2.5)
             var ey2: float = float(y - CENTER.y) / (TOWN_RY - 2.5)
             if ex2 * ex2 + ey2 * ey2 >= 1.0 or not in_bounds(Vector2i(x, y)):
@@ -1223,16 +1271,16 @@ func _town_deco() -> void:
             if kind[idx(x, y)] != K.GROUND:
                 continue
             var roll: float = r.randf()
-            if roll < 0.035:
+            if roll < 0.028:
                 _decal(T + flat[r.randi() % flat.size()] + ".png", float(x * TILE + 16), float(y * TILE))
-            elif roll < 0.058:
+            elif roll < 0.073:
                 var nm: String = small_solid[r.randi() % small_solid.size()]
                 _tp(T + nm + ".png", x, y, keep, 1)
     for i in 6:
         _try_any(T + "well.png", [Vector2(cx0 - 20 + i * 8, CENTER.y + 14 + (i % 2) * 6)], keep, 1)
     # pagar & tiang lampu sepanjang jalan melintang
     _allow_plaza = true
-    for lx in range(CENTER.x - 28, CENTER.x + 30, 6):
+    for lx in range(CENTER.x - 48, CENTER.x + 50, 6):
         _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, 135, keep, 1)
         _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx + 3, 140, keep, 1)
         _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, 144, keep, 1)
