@@ -88,14 +88,14 @@ const ZONE_RESPAWN := 45.0                 # detik; monster zona hidup lagi jauh
 const ZONE_ELITE := ["ogre", "red_ogre", "golem", "bear"]
 const ZONES := [
     # --- Hutan (Lv 1-100): dari tepi desa makin jauh ke barat makin tinggi
-    {"name": "Padang Slime", "biome": 1, "off": Vector2i(-60, 152), "lv": [1, 5], "mobs": {"slime": 9, "bee": 5}},
-    {"name": "Hutan Goblin Muda", "biome": 1, "off": Vector2i(20, -176), "lv": [6, 11], "mobs": {"goblin": 9, "slime": 3, "spider": 3}},
-    {"name": "Lereng Serigala", "biome": 1, "off": Vector2i(68, 88), "lv": [12, 18], "mobs": {"wolf": 8, "kobold": 5, "bee": 2}},
-    {"name": "Rawa Laba-laba", "biome": 1, "off": Vector2i(-72, -120), "lv": [19, 30], "mobs": {"spider": 8, "goblin": 4, "kobold": 3}},
-    {"name": "Gua Kelelawar", "biome": 1, "off": Vector2i(-88, 88), "lv": [31, 46], "mobs": {"bat": 7, "wolf": 4, "goblin": 4}},
-    {"name": "Hutan Beruang", "biome": 1, "off": Vector2i(-108, -96), "lv": [47, 66], "mobs": {"wolf": 5, "spider": 4, "bear": 2, "ogre": 1}},
-    {"name": "Rimba Ogre", "biome": 1, "off": Vector2i(-128, 88), "lv": [71, 86], "mobs": {"goblin": 5, "bat": 4, "ogre": 3, "bear": 1}},
-    {"name": "Gerbang Ent", "biome": 1, "off": Vector2i(-240, -280), "lv": [87, 100], "mobs": {"wolf": 4, "fiend": 4, "ogre": 3, "bear": 2}},
+    {"name": "Padang Slime", "biome": 1, "off": Vector2i(-70, 70), "lv": [1, 5], "mobs": {"slime": 9, "bee": 5}},
+    {"name": "Hutan Goblin Muda", "biome": 1, "off": Vector2i(-90, -90), "lv": [6, 11], "mobs": {"goblin": 9, "slime": 3, "spider": 3}},
+    {"name": "Lereng Serigala", "biome": 1, "off": Vector2i(110, 20), "lv": [12, 18], "mobs": {"wolf": 8, "kobold": 5, "bee": 2}},
+    {"name": "Rawa Laba-laba", "biome": 1, "off": Vector2i(-130, -45), "lv": [19, 30], "mobs": {"spider": 8, "goblin": 4, "kobold": 3}},
+    {"name": "Gua Kelelawar", "biome": 1, "off": Vector2i(-130, 160), "lv": [31, 46], "mobs": {"bat": 7, "wolf": 4, "goblin": 4}},
+    {"name": "Hutan Beruang", "biome": 1, "off": Vector2i(180, -140), "lv": [47, 66], "mobs": {"wolf": 5, "spider": 4, "bear": 2, "ogre": 1}},
+    {"name": "Rimba Ogre", "biome": 1, "off": Vector2i(100, 170), "lv": [71, 86], "mobs": {"goblin": 5, "bat": 4, "ogre": 3, "bear": 1}},
+    {"name": "Gerbang Ent", "biome": 1, "off": Vector2i(-300, -220), "lv": [87, 100], "mobs": {"wolf": 4, "fiend": 4, "ogre": 3, "bear": 2}},
     # --- Gurun (Lv 100-190)
     {"name": "Oasis Ular", "biome": 2, "off": Vector2i(-212, 48), "lv": [100, 114], "mobs": {"snake": 6, "spider": 4, "kobold": 4}},
     {"name": "Reruntuhan Mumi", "biome": 2, "off": Vector2i(-242, 136), "lv": [115, 132], "mobs": {"mummy": 7, "centipede": 4, "bat": 3}},
