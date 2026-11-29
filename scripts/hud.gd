@@ -21,7 +21,7 @@ var stick
 var buttons: Array = []
 const HB := 62.0          # ukuran kotak hotbar (ramuan di slot 1 & 2)
 const SC_SZ := 38.0       # ukuran kotak pintasan
-const SHORTCUTS := [["bag", "bag"], ["stats", "person"], ["quests", "scroll"], ["map", "map"], ["craft", "anvil"], ["skin", "crown"]]
+const SHORTCUTS := [["bag", "bag"], ["stats", "person"], ["quests", "scroll"], ["map", "map"], ["char", "helm"], ["mount", "paw"], ["craft", "anvil"], ["skin", "crown"]]
 var minimap_tex: ImageTexture
 var panel_sb: StyleBoxTexture   # bingkai gelap (kit Greenwood) untuk panel quest & toast; null kalau file tidak ada
 var pause_list: Control
@@ -62,6 +62,8 @@ var _qlog
 var _wmap
 var _cp
 var _disc_t := 0.0
+var quest_targets: Array = []     # [{pos, col, label}] untuk penunjuk misi
+var _biome_ctr := {}
 const REACT := ["Hmm, begitu ya...", "Oh, jadi begitu.", "Aku mengerti.", "Lanjutkan, aku mendengarkan.", "Baik, akan kuingat.", "Itu menarik..."]
 var _block_t := 0.0
 var _debounce := 0.0
@@ -257,28 +259,26 @@ class Overlay extends Control:
                 draw_colored_polygon(tri, Color(cc.r, cc.g, cc.b, pulse))
                 draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(1, 1, 1, 0.8), 1.2)
                 _t("%d" % int(dist / 32.0), ap - dir * 24.0 + Vector2(-20, 4), 10, Color(cc.r, cc.g, cc.b, 1.0), 40.0, HORIZONTAL_ALIGNMENT_CENTER)
-        # --- pelacak quest: panah ke NPC terdekat yang siap menerima laporan ("?")
+        # --- penunjuk misi: panah di tepi layar ke NPC pemberi/penerima misi dan wilayah tujuan (tampil bila sudah agak jauh)
         if not hud.world.has_meta("in_dungeon") and not hud.busy():
-            var best = null
-            var bd := 1.0e9
-            for qn in get_tree().get_nodes_in_group("npcs"):
-                if qn.quest_mark() != "?":
+            var qctr: Vector2 = sz / 2.0
+            var qhalf: Vector2 = qctr - Vector2(36.0, 36.0)
+            var qp: float = 0.65 + 0.35 * sin(float(Time.get_ticks_msec()) / 260.0)
+            var qi := 0
+            for tg in hud.quest_targets:
+                var qv: Vector2 = Vector2(tg["pos"]) - pl.global_position
+                var bd: float = qv.length()
+                if bd < 200.0:
                     continue
-                var qd: float = qn.global_position.distance_to(pl.global_position)
-                if qd < bd:
-                    bd = qd
-                    best = qn
-            if best != null and bd > 200.0:
-                var qctr: Vector2 = sz / 2.0
-                var qhalf: Vector2 = qctr - Vector2(36.0, 36.0)
-                var qdir: Vector2 = (best.global_position - pl.global_position) / bd
+                var qdir: Vector2 = qv / bd
                 var qs: float = minf(qhalf.x / maxf(absf(qdir.x), 0.001), qhalf.y / maxf(absf(qdir.y), 0.001))
                 var qa: Vector2 = qctr + qdir * qs
-                var qp: float = 0.65 + 0.35 * sin(float(Time.get_ticks_msec()) / 260.0)
+                var qc: Color = tg["col"]
                 var qt := PackedVector2Array([qa + qdir * 14.0, qa + qdir.rotated(2.5) * 11.0, qa + qdir.rotated(-2.5) * 11.0])
-                draw_colored_polygon(qt, Color(0.4, 1.0, 0.85, qp))
+                draw_colored_polygon(qt, Color(qc.r, qc.g, qc.b, qp))
                 draw_polyline(PackedVector2Array([qt[0], qt[1], qt[2], qt[0]]), Color(1, 1, 1, 0.8), 1.2)
-                _t("? %d" % int(bd / 32.0), qa - qdir * 24.0 + Vector2(-20, 4), 10, Color(0.4, 1.0, 0.85), 40.0, HORIZONTAL_ALIGNMENT_CENTER)
+                _t("%s %d" % [String(tg["label"]), int(bd / 32.0)], qa - qdir * 26.0 + Vector2(-50, 4), 10, qc, 100.0, HORIZONTAL_ALIGNMENT_CENTER)
+                qi += 1
         # --- bar bos
         if hud.boss_on:
             var bw := minf(sz.x * 0.4, 360.0)
@@ -506,8 +506,7 @@ func setup(w, p) -> void:
     world = w
     player = p
     minimap_tex = world.make_minimap()
-    fog = FogScript.new()
-    fog.setup(world, p.global_position)
+    fog = null          # kabut penjelajahan dimatikan: peta tampil penuh
     menu.player = p
 
 
@@ -869,7 +868,7 @@ func _build_pause_list() -> void:
     _cp.hud = self
     _cp.visible = false
     add_child(_cp)
-    var rows := [["Tas", "bag"], ["Status", "stats"], ["Tugas", "quests"], ["Peta", "map"], ["Karakter", "char"], ["Tunggang", "mount"], ["Crafting", "craft"], ["Skin", "skin"], ["Simpan", "save"], ["Keluar", "exit"], ["Lanjutkan", "close"]]
+    var rows := [["Simpan", "save"], ["Keluar", "exit"], ["Lanjutkan", "close"]]
     for rw in rows:
         var b := Button.new()
         b.text = String(rw[0])
@@ -1058,6 +1057,66 @@ func panel_closed() -> void:
 
 
 # Kastil sudah pernah didekati? (titik fast travel)
+func _biome_center(b: int) -> Vector2:
+    if _biome_ctr.has(b):
+        return _biome_ctr[b]
+    var res := Vector2(-1, -1)
+    if world.has_biome(b) and b < world.open_by_biome.size():
+        var lst: Array = world.open_by_biome[b]
+        if not lst.is_empty():
+            var st: int = maxi(1, lst.size() / 300)
+            var sum := Vector2.ZERO
+            var n := 0
+            for i in range(0, lst.size(), st):
+                sum += world.cell_center(lst[i])
+                n += 1
+            res = sum / float(maxi(n, 1))
+    _biome_ctr[b] = res
+    return res
+
+
+func _refresh_quest_targets() -> void:
+    quest_targets = []
+    if world == null or player == null or not is_instance_valid(player) or world.has_meta("in_dungeon"):
+        return
+    var npcs: Array = get_tree().get_nodes_in_group("npcs")
+    var gold := Color(1.0, 0.85, 0.3)
+    if not Story.finished():
+        if not Story.accepted():
+            for n in npcs:
+                if String(n.role) == Story.giver():
+                    quest_targets.append({"pos": n.global_position, "col": gold, "label": "! Kisah"})
+                    break
+        elif Story.is_complete():
+            for n in npcs:
+                if String(n.role) == Story.turnin():
+                    quest_targets.append({"pos": n.global_position, "col": gold, "label": "? Kisah"})
+                    break
+        else:
+            for vb in Story.cur().get("visit", []):
+                if not Story.visited(int(vb)):
+                    var bc: Vector2 = _biome_center(int(vb))
+                    if bc.x >= 0.0:
+                        quest_targets.append({"pos": bc, "col": gold, "label": String(Story.BIOME_NAMES.get(int(vb), "Tujuan"))})
+    # misi sampingan: NPC terdekat yang punya "!" atau "?"
+    var best = null
+    var bd := 1.0e9
+    for n in npcs:
+        var qm: String = n.quest_mark()
+        if qm == "" or String(n.role) == "elder":
+            continue
+        var d: float = n.global_position.distance_to(player.global_position)
+        if d < bd:
+            bd = d
+            best = n
+    if best != null:
+        quest_targets.append({"pos": best.global_position, "col": Color(0.4, 1.0, 0.85), "label": best.quest_mark() + " Misi"})
+    for n in npcs:
+        if String(n.role) == "elder" and n.quest_mark() != "":
+            quest_targets.append({"pos": n.global_position, "col": Color(0.4, 1.0, 0.85), "label": n.quest_mark() + " Tugas"})
+            break
+
+
 func castle_found(i: int) -> bool:
     var d = Game.p.get("fast", {})
     return typeof(d) == TYPE_DICTIONARY and d.has("%d_%d" % [world.world_id, i])
@@ -1144,6 +1203,7 @@ func _process(delta: float) -> void:
     _disc_t += delta
     if _disc_t >= 0.7:
         _disc_t = 0.0
+        _refresh_quest_targets()
         _discover_castles()
         for bo in Prog.bestiary_check():
             show_banner(String(bo["name"]), 3.0)
