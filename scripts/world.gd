@@ -86,6 +86,7 @@ var hill := PackedByteArray()   # 1 = dataran tinggi (hanya hiasan, tetap bisa d
 var hits := {}           # idx -> sisa pukulan
 var regrow := {}         # idx -> {"t": detik, "to": K}
 var houses: Array = []
+var house_soft_cells := PackedByteArray() # bagian visual rumah yang boleh dilewati; baris alas tetap solid
 var cbodies := {}        # Vector2i chunk -> StaticBody2D (tabrakan per chunk, digabung jadi kotak besar)
 var slots := {}          # Vector2i chunk -> {"vp", "spr", "drawer", "free_in"} (hasil bake)
 var _bake_queue: Array = []
@@ -133,6 +134,7 @@ func _ready() -> void:
     _noise_tree.seed = sd + 13
     _noise_tree.frequency = 0.09
     _generate()
+    _build_house_soft_mask()
     _build_collision()
     _compute_reachable()
     _queue_bake()
@@ -181,12 +183,36 @@ func is_solid_cell(c: Vector2i) -> bool:
     return is_solid_kind(get_kind(c))
 
 
+# Mask hanya untuk fisika: atap/area visual rumah bisa dilewati, alas bangunan tetap menahan pemain.
+func _build_house_soft_mask() -> void:
+    house_soft_cells = PackedByteArray()
+    house_soft_cells.resize(W * H)
+    for hs in houses:
+        var x0: int = int(hs["x"])
+        var y0: int = int(hs["y"])
+        var ww: int = int(hs["w"])
+        var hh: int = int(hs["h"])
+        for yy in range(y0, y0 + maxi(hh - 1, 0)):
+            for xx in range(x0, x0 + ww):
+                if in_bounds(Vector2i(xx, yy)):
+                    house_soft_cells[idx(xx, yy)] = 1
+
+
+func _collision_solid_cell(c: Vector2i) -> bool:
+    if not in_bounds(c):
+        return true
+    var i: int = idx(c.x, c.y)
+    if kind[i] == K.HOUSE and house_soft_cells.size() == W * H and house_soft_cells[i] == 1:
+        return false
+    return is_solid_kind(kind[i])
+
+
 func is_solid_at(pos: Vector2) -> bool:
     if has_meta("dungeon_node"):                       # di dalam dungeon: dinding gua (proyektil berhenti di dinding)
         var dg = get_meta("dungeon_node")
         if is_instance_valid(dg) and dg.contains(pos):
             return dg.is_wall_at(pos)
-    return is_solid_cell(cell_of(pos))
+    return _collision_solid_cell(cell_of(pos))
 
 
 func cell_center(c: Vector2i) -> Vector2:
@@ -1281,6 +1307,20 @@ func _town_deco() -> void:
     var gate: Vector2 = _castle_gate(0) if castles.size() > 0 else Vector2(CENTER.x - 1, CENTER.y - 12)
     var gx: int = int(gate.x)
     var gy: int = int(gate.y)
+    # Beberapa petak taman terbuka diisi kolam dekoratif; _put menjaga jarak dari rumah/objek lain.
+    var pond_sites: Array[Vector2i] = [
+        Vector2i(CENTER.x - 62, CENTER.y - 42),
+        Vector2i(CENTER.x + 61, CENTER.y - 39),
+        Vector2i(CENTER.x - 58, CENTER.y + 43),
+        Vector2i(CENTER.x + 60, CENTER.y + 41),
+        Vector2i(CENTER.x - 5, CENTER.y + 57)
+    ]
+    var ponds_added := 0
+    for ps in pond_sites:
+        if _put_near(T + "pond.png", float(ps.x * TILE + 16), float((ps.y + 1) * TILE), keep, 0.72, 2):
+            ponds_added += 1
+        if ponds_added >= 4:
+            break
     # alun-alun: air mancur, kios, lampu
     _allow_plaza = true
     _put(T + "fountain.png", float(CENTER.x * TILE), float((CENTER.y + 2) * TILE), keep, 0.7, 1)
@@ -1556,7 +1596,10 @@ func _build_outpost(site: Vector2i, n_house: int, b: int, hamlet: bool, rng: Ran
             for xx in 4:
                 kind[idx(x0 + xx, site.y + yy)] = K.HOUSE
         var v: int = 2 if not hamlet else int(variants[rng.randi() % variants.size()])
-        houses.append({"x": x0, "y": site.y, "w": 4, "h": 3, "kind": "hut" if not hamlet else "house", "variant": v, "biome": b})
+        var house_styles := ["thatch", "red", "blue", "manor"]
+        var style_i: int = (h + site.x + site.y) % house_styles.size()
+        var house_sprite: String = "res://assets/houses/b%d_%s.png" % [b, house_styles[style_i]]
+        houses.append({"x": x0, "y": site.y, "w": 4, "h": 3, "kind": "hut" if not hamlet else "house", "variant": v, "biome": b, "spr": house_sprite})
         # halaman depan
         _road(x0 + 1, site.y + 3)
         _road(x0 + 2, site.y + 3)
@@ -1575,6 +1618,24 @@ func _build_outpost(site: Vector2i, n_house: int, b: int, hamlet: bool, rng: Ran
             best = tp
     if best.x >= 0 and bd > 3.0:
         _wind_road(Vector2(start), Vector2(best), 5.0, 100 + site.x * 7 + site.y, rng, false)
+
+    # Furniture ringan khas biome: gunakan atlas dekorasi biome yang sudah ada.
+    var deco_id: String = IDS[b]
+    if CastleDeco.DATA.has(deco_id):
+        var deco: Dictionary = CastleDeco.DATA[deco_id]
+        var deco_keep: Array = []
+        for hidx in range(n_house):
+            var hx: int = site.x + hidx * 6
+            deco_keep.append(Rect2(float(hx * TILE), float(site.y * TILE), 4.0 * TILE, 3.0 * TILE).grow(8.0))
+        var lights: Array = deco.get("lights", [])
+        if not lights.is_empty():
+            var light_path: String = String(lights[(site.x + site.y) % lights.size()])
+            _put_near(light_path, float((site.x - 2) * TILE + 16), float((site.y + 3) * TILE), deco_keep, 0.55, 1)
+            _put_near(light_path, float((site.x + wdt + 2) * TILE + 16), float((site.y + 3) * TILE), deco_keep, 0.55, 1)
+        var specials: Array = deco.get("special", [])
+        if hamlet and not specials.is_empty():
+            var special_path: String = String(specials[(site.x + site.y + 1) % specials.size()])
+            _put_near(special_path, float((site.x + wdt / 2) * TILE + 16), float((site.y + 5) * TILE), deco_keep, 0.55, 1)
 
 
 # Tiga tingkat jalan. tier 3 = jalan utama (lebar 4, pinggir 2 petak dibersihkan dari pohon),
@@ -1664,6 +1725,36 @@ func _blob(tile: int, cx: int, cy: int, r: int, rng: RandomNumberGenerator) -> v
 # ------------------------------------------------------------------ collision
 # Tabrakan dibuat per chunk. Sel padat yang berdekatan digabung jadi kotak besar (jauh lebih
 # sedikit shape), dan hanya chunk di sekitar pemain (3x3) yang aktif di mesin fisika.
+# Pasang sprite rumah sebagai child dari layer Y-sort bersama pemain/NPC.
+# Sprite tidak lagi dibake ke tekstur tanah, sehingga karakter bisa berada di belakang/depan rumah
+# berdasarkan posisi kaki, bukan selalu tampak berdiri di atas atap.
+func attach_house_layer(parent: Node2D) -> void:
+    if parent == null:
+        return
+    for hs in houses:
+        var path: String = String(hs.get("spr", ""))
+        if path == "":
+            continue
+        var tex: Texture2D = _dtex(path)
+        if tex == null:
+            continue
+        var hcx: float = float(int(hs["x"]) * TILE) + float(int(hs["w"]) * TILE) * 0.5
+        var hby: float = float((int(hs["y"]) + int(hs["h"])) * TILE) - 2.0
+        var target_w: float = float(tex.get_width())
+        var target_h: float = float(tex.get_height())
+        if path.contains("/refresh/"):
+            target_w = 84.0
+            target_h = minf(156.0, float(tex.get_height()) * target_w / float(tex.get_width()))
+        var spr := Sprite2D.new()
+        spr.texture = tex
+        spr.centered = false
+        spr.position = Vector2(hcx - target_w * 0.5, hby + 6.0 - target_h)
+        spr.scale = Vector2(target_w / float(tex.get_width()), target_h / float(tex.get_height()))
+        spr.y_sort_origin = roundi(target_h)
+        spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+        parent.add_child(spr)
+
+
 func _build_collision() -> void:
     for cy in range(H / CH):
         for cx in range(W / CH):
@@ -1691,9 +1782,9 @@ func _build_chunk_collision(ck: Vector2i) -> void:
         var runs := {}
         var x := x0
         while x < x0 + CH:
-            if is_solid_kind(kind[idx(x, y)]):
+            if _collision_solid_cell(Vector2i(x, y)):
                 var xs := x
-                while x < x0 + CH and is_solid_kind(kind[idx(x, y)]):
+                while x < x0 + CH and _collision_solid_cell(Vector2i(x, y)):
                     x += 1
                 runs[xs * 1000 + x] = [xs, x]
             else:
@@ -2096,20 +2187,12 @@ func _draw_structures(ci: CanvasItem, area: Rect2) -> void:
         if hr.intersects(area):
             var hcx: float = float(int(hs["x"]) * TILE) + float(int(hs["w"]) * TILE) * 0.5
             var hby: float = float((int(hs["y"]) + int(hs["h"])) * TILE) - 2.0
-            if String(hs.get("spr", "")) == "":
+            var hspr: String = String(hs.get("spr", ""))
+            var htex: Texture2D = _dtex(hspr) if hspr != "" else null
+            if htex == null:
                 _apron(ci, hcx, hby, float(int(hs["w"]) * TILE) * 0.62, MAP_COL[int(hs.get("biome", 0))].darkened(0.45), int(hs["x"]) * 131 + int(hs["y"]))
             Art.ellipse(ci, Vector2(hcx, hby), float(int(hs["w"]) * TILE) * 0.52, 9.0, Color(0, 0, 0, 0.2), 20)
-            var hspr: String = String(hs.get("spr", ""))
-            if hspr != "" and _dtex(hspr) != null:
-                var ht: Texture2D = _dtex(hspr)
-                if hspr.contains("/refresh/"):
-                    # Sprite rumah samping lebih ramping dan tinggi; alas tetap menapak pada jalan.
-                    var target_w: float = 84.0
-                    var target_h: float = minf(156.0, float(ht.get_height()) * target_w / float(ht.get_width()))
-                    ci.draw_texture_rect(ht, Rect2(hcx - target_w / 2.0, hby + 6.0 - target_h, target_w, target_h), false)
-                else:
-                    ci.draw_texture(ht, Vector2(hcx - ht.get_width() / 2.0, hby + 6.0 - ht.get_height()))
-            else:
+            if htex == null:
                 Art.draw_house(ci, int(hs["x"]) * TILE, int(hs["y"]) * TILE, hs["w"], hs["h"], hs["kind"], hs["variant"], int(hs.get("biome", 0)))
     for lr in LAIRS:
         var lc: Vector2 = cell_center(lr["cell"])
