@@ -1629,7 +1629,7 @@ func _wind_road(a: Vector2, b: Vector2, amp: float, seed_i: int, rng: RandomNumb
 # Gubuk tunggal dan perumahan kecil di hutan/gurun/salju (tidak di gunung api), disambung jalan setapak
 func _place_outposts(rng: RandomNumberGenerator) -> void:
     # [biome, jumlah perumahan, jumlah gubuk]
-    var plan := [[1, 6, 8], [2, 4, 6], [3, 4, 6], [5, 4, 5], [6, 3, 4], [7, 3, 4], [8, 4, 5], [9, 4, 5], [10, 4, 5], [11, 4, 5], [12, 4, 5], [13, 4, 5], [14, 4, 5], [15, 4, 5]]
+    var plan := [[1, 22, 26], [2, 18, 22], [3, 18, 22], [4, 16, 20], [5, 14, 18], [6, 14, 18], [7, 14, 18], [8, 14, 18], [9, 14, 18], [10, 14, 18], [11, 14, 18], [12, 14, 18], [13, 14, 18], [14, 14, 18], [15, 14, 18]]
     var taken: Array = []
     for lr in LAIRS:
         taken.append(lr["cell"])
