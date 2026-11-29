@@ -269,7 +269,14 @@ func fade_out() -> void:
     tw.tween_callback(queue_free)
 
 
+var region := 0     # biome tempat NPC muncul (2 = gurun, 8 = hutan elf) -> sprite khas daerah
+
+
 func _sprite_id() -> String:
+    if region == 2 or region == 8:
+        if role == "villager" or role == "wanderer" or role.begins_with("sq_") or role == "c_guard" or role == "c_knight":
+            var hh: int = absi(int(position.x * 7.0 + position.y * 13.0)) % 24 + 1
+            return ("n_gr%02d" if region == 2 else "n_elf%02d") % hh
     if role.begins_with("sq_"):
         return String(VILLAGERS[Sidequests.biome_of(role) % VILLAGERS.size()])
     if SPRITE_ID.has(role):

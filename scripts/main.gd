@@ -344,8 +344,19 @@ func _spawn_npcs() -> void:
 		if ci == 0:
 			_add_npc("c_king", world.find_open(Vector2i(gx - 1, gy + 3)))
 			_add_npc("c_queen", world.find_open(Vector2i(gx + 3, gy + 3)))
-	for i in 10:
-		_add_npc("villager", world.random_pos_in_biome(0))
+	var vr := RandomNumberGenerator.new()
+	vr.seed = int(Game.world_seed) + 5151
+	for i in (46 if world.world_id == 0 else 10):
+		_add_npc("villager", world.random_pos_in_biome(0, Vector2.ZERO, 0.0, vr))
+	# kastil gurun & hutan elf: penduduk tambahan di sekitar kastil supaya ramai
+	for cs3 in world.castles:
+		var cb3: int = int(cs3["biome"])
+		if cb3 != 2 and cb3 != 8:
+			continue
+		for k3 in 10:
+			var ox: int = int(cs3["x"]) + int(cs3["w"]) / 2 + vr.randi_range(-12, 12)
+			var oy: int = int(cs3["y"]) + int(cs3["h"]) + vr.randi_range(2, 9)
+			_add_npc("villager", world.find_open(Vector2i(ox, oy)))
 	# Penduduk di tiap perumahan/gubuk luar desa: satu warga per rumah di perumahan, separuh gubuk dihuni.
 	var hr := RandomNumberGenerator.new()
 	hr.seed = int(Game.world_seed) + 9393 + world.world_id * 11
@@ -379,6 +390,7 @@ func _add_npc(role: String, pos: Vector2) -> void:
 	var n = NpcScript.new()
 	n.role = role
 	n.position = pos
+	n.region = world.biome_at(pos)
 	entities.add_child(n)
 
 

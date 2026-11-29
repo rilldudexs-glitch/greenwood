@@ -72,7 +72,12 @@ const PLOTS := [
     [46, 42, "house", 0], [52, 42, "house", 1], [58, 42, "shop", 0], [66, 42, "smith", 0], [72, 42, "house", 2], [78, 42, "house", 3],
     [46, 52, "house", 4], [52, 52, "house", 0], [58, 52, "healer", 0], [66, 52, "gacha", 0], [72, 52, "house", 1], [78, 52, "house", 2],
     [38, 42, "house", 3], [38, 52, "house", 2], [86, 42, "house", 1], [86, 52, "house", 4],
+    [30, 42, "house", 2], [30, 52, "house", 4], [94, 42, "house", 0], [94, 52, "house", 3],
+    [46, 61, "house", 1], [52, 61, "house", 2], [58, 61, "house", 3], [66, 61, "house", 4], [72, 61, "house", 0], [78, 61, "house", 1],
 ]
+# sprite rumah desa (assets/town) menurut tipe; sisanya bergantian
+const TOWN_SPR := {"shop": 5, "healer": 18, "smith": 20, "gacha": 11}
+const TOWN_HOUSE_POOL := [1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24]
 
 var kind := PackedByteArray()
 var biome := PackedByteArray()
@@ -107,6 +112,8 @@ var castle_props: Array = []     # dekorasi kastil berdiri (menara, patung, poho
 var light_points: Array = []     # titik api/lampu dekorasi kastil (untuk cahaya malam)
 var castle_decals: Array = []    # dekorasi kastil rata di tanah (alun-alun, ubin): {t, p, s}
 var _deco_tex := {}
+var plaza_cells := {}            # idx sel alun-alun yang tertutup benda (tetap digambar sebagai ubin alun-alun)
+var _allow_plaza := false
 var castle_by_biome: Array = []  # per biome: sprite kastil (assets/castles/<biome>.png) atau null
 var _stream_t := 0.0
 var _stream_ck := Vector2i(-99, -99)
@@ -284,7 +291,7 @@ func _load_textures() -> void:
         dirt_by_biome.append(lst)
         var ep: String = "res://assets/biomes/%s/edges.png" % did
         edge_by_biome.append(load(ep) if ResourceLoader.exists(ep) else null)
-    plaza_tex = _make_plaza()
+    plaza_tex = load("res://assets/town/plaza.png") if ResourceLoader.exists("res://assets/town/plaza.png") else _make_plaza()
     # sprite kastil per biome (assets/castles/<biome>.png); kalau tidak ada, pakai kotak pengganti
     castle_by_biome = []
     for id in IDS:
@@ -468,12 +475,32 @@ func _generate() -> void:
             _wind_road(Vector2(CENTER), Vector2(pt["cell"]), 15.0, 90 + ai, rng, true, 3)
             ai += 1
     # jalan melintang di depan rumah desa
-    for x in range(36 + VO.x, 93 + VO.x):
+    if world_id == 0:           # kota: bersihkan tumbuhan di dalam, lalu jalan melintang kedua + penghubung
+        for y in range(CENTER.y - 32, CENTER.y + 33):
+            for x in range(CENTER.x - 36, CENTER.x + 37):
+                var ddx: float = float(x - CENTER.x) / TOWN_RX
+                var ddy: float = float(y - CENTER.y) / TOWN_RY
+                if ddx * ddx + ddy * ddy < 1.0 and in_bounds(Vector2i(x, y)):
+                    var tk: int = kind[idx(x, y)]
+                    if tk == K.TREE or tk == K.BUSH or tk == K.ROCK or tk == K.STUMP:
+                        kind[idx(x, y)] = K.GROUND
+                        ore.erase(idx(x, y))
+        for x in range(28 + VO.x, 100 + VO.x):
+            _road(x, 66 + VO.y)
+            _road(x, 67 + VO.y)
+        for gx2 in [50, 56, 70, 76]:
+            for y in range(58 + VO.y, 66 + VO.y):
+                _road(gx2 + VO.x, y)
+                _road(gx2 + 1 + VO.x, y)
+    for x in range((28 if world_id == 0 else 36) + VO.x, (100 if world_id == 0 else 93) + VO.x):
         _road(x, 57 + VO.y)
         _road(x, 58 + VO.y)
-    # alun-alun
-    for y in range(46 + VO.y, 50 + VO.y):
-        for x in range(60 + VO.x, 68 + VO.x):
+    # alun-alun (lebih luas di kota)
+    var px0: int = 54 if world_id == 0 else 60
+    var px1: int = 75 if world_id == 0 else 68
+    var py1: int = 52 if world_id == 0 else 50
+    for y in range(46 + VO.y, py1 + VO.y):
+        for x in range(px0 + VO.x, px1 + VO.x):
             kind[idx(x, y)] = K.PLAZA
     # rumah desa
     for pl in PLOTS:
@@ -482,10 +509,16 @@ func _generate() -> void:
         for yy in 3:
             for xx in 4:
                 kind[idx(x0 + xx, y0 + yy)] = K.HOUSE
-        houses.append({"x": x0, "y": y0, "w": 4, "h": 3, "kind": pl[2], "variant": pl[3]})
+        var hspr: String = ""
+        if world_id == 0:
+            var hn: int = int(TOWN_SPR[pl[2]]) if TOWN_SPR.has(pl[2]) else int(TOWN_HOUSE_POOL[(houses.size() * 7 + int(pl[3])) % TOWN_HOUSE_POOL.size()])
+            hspr = "res://assets/town/house_%02d.png" % hn
+        houses.append({"x": x0, "y": y0, "w": 4, "h": 3, "kind": pl[2], "variant": pl[3], "spr": hspr})
         var north: bool = y0 < CENTER.y
         var yy2: int = y0 + 3
         var lim: int = (CENTER.y - 1) if north else (57 + VO.y)
+        if y0 >= 61 + VO.y:
+            lim = y0
         while yy2 < lim:
             _road(x0 + 1, yy2)
             _road(x0 + 2, yy2)
@@ -500,6 +533,8 @@ func _generate() -> void:
                     kind[pidx] = K.GROUND
                     ore.erase(pidx)
     _place_castles(rng)          # kastil dulu (di pusat tiap biome), lalu pos/perumahan menjauhinya
+    if world_id == 0:
+        _town_deco()
     _place_shortcuts(rng)
     _place_outposts(rng)
     _thin_thickets()
@@ -906,7 +941,8 @@ func _put(path: String, cx: float, by: float, keep: Array, solid_frac: float = -
         for xx in range(x0, x1 + 1):
             if not in_bounds(Vector2i(xx, yy)):
                 return false
-            if kind[idx(xx, yy)] != K.GROUND:
+            var kk: int = kind[idx(xx, yy)]
+            if kk != K.GROUND and not (_allow_plaza and kk == K.PLAZA):
                 return false
             cells.append(idx(xx, yy))
     var fr := Rect2(float(x0 * TILE), float((fy - nrow + 1) * TILE), float((x1 - x0 + 1) * TILE), float(nrow * TILE))
@@ -914,6 +950,8 @@ func _put(path: String, cx: float, by: float, keep: Array, solid_frac: float = -
         if fr.intersects(kr):
             return false
     for c in cells:
+        if kind[c] == K.PLAZA:
+            plaza_cells[c] = true
         kind[c] = K.HOUSE
     keep.append(fr)
     castle_props.append({"t": path, "p": Vector2(cx - sz.x / 2.0, by - sz.y), "s": sz, "by": by})
@@ -1059,6 +1097,113 @@ func _castle_deco(site: Vector2i, cw: int, ch: int, vis_h: int, b: int) -> void:
                     break
             elif _put(String(pth), px2, py2, keep):
                 break
+    castle_props.sort_custom(func(a, c): return float(a["by"]) < float(c["by"]))
+
+
+# ------------------------------------------------------------------ dekorasi kota (World 1)
+func _tp(path: String, tx: int, ty: int, keep: Array, rows: int = 0, frac: float = -1.0) -> bool:
+    return _put_near(path, float(tx * TILE + 16), float((ty + 1) * TILE), keep, frac, rows)
+
+
+func _try_any(path: String, cands: Array, keep: Array, rows: int = 0, frac: float = -1.0) -> bool:
+    for c in cands:
+        if _tp(path, int(c.x), int(c.y), keep, rows, frac):
+            return true
+    return false
+
+
+func _town_deco() -> void:
+    var T := "res://assets/town/"
+    var keep: Array = []
+    for hs in houses:
+        keep.append(Rect2(float(int(hs["x"]) * TILE), float(int(hs["y"]) * TILE), float(int(hs["w"]) * TILE), float(int(hs["h"]) * TILE)).grow(6.0))
+    var r := RandomNumberGenerator.new()
+    r.seed = 777 + sd
+    var gate: Vector2 = _castle_gate(0) if castles.size() > 0 else Vector2(CENTER.x - 1, CENTER.y - 12)
+    var gx: int = int(gate.x)
+    var gy: int = int(gate.y)
+    # alun-alun: air mancur, kios, lampu
+    _allow_plaza = true
+    _put(T + "fountain.png", float(CENTER.x * TILE), float((CENTER.y + 2) * TILE), keep, 0.7, 1)
+    var stalls := [[249, CENTER.y], [263, CENTER.y], [249, CENTER.y + 3], [263, CENTER.y + 3], [253, CENTER.y + 3], [259, CENTER.y + 3]]
+    var si := 1
+    for st in stalls:
+        _tp(T + "stall_%d.png" % si, int(st[0]), int(st[1]), keep, 1)
+        si = si % 8 + 1
+    for lp in [[246, CENTER.y - 2], [266, CENTER.y - 2], [246, CENTER.y + 3], [266, CENTER.y + 3], [256, CENTER.y - 2], [256, CENTER.y + 4]]:
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), int(lp[0]), int(lp[1]), keep, 1)
+    _put(T + "well.png", float(251 * TILE), float((CENTER.y + 4) * TILE), keep, 0.7, 1)
+    _allow_plaza = false
+    # jalan menuju kastil: patung, panji, lampu
+    _tp(T + "statue_1.png", gx - 3, gy + 1, keep, 1)
+    _tp(T + "statue_2.png", gx + 4, gy + 1, keep, 1)
+    for k in 3:
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), gx - 2, gy + 2 + k * 3, keep, 1)
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), gx + 3, gy + 2 + k * 3, keep, 1)
+    _tp(T + "banner_1.png", gx - 4, gy, keep, 1)
+    _tp(T + "banner_2.png", gx + 5, gy, keep, 1)
+    _tp(T + "monument.png", gx + 1, gy + 5, keep, 1)
+    # bangunan besar di tepi utara dan sisi kota
+    var cx0: int = CENTER.x
+    _try_any(T + "church.png", [Vector2(cx0 - 20, CENTER.y - 12), Vector2(cx0 - 22, CENTER.y - 10), Vector2(cx0 - 18, CENTER.y - 14)], keep, 3, 0.75)
+    _try_any(T + "bld_a.png", [Vector2(cx0 + 20, CENTER.y - 12), Vector2(cx0 + 22, CENTER.y - 10), Vector2(cx0 + 18, CENTER.y - 14)], keep, 3, 0.75)
+    _try_any(T + "bld_b.png", [Vector2(cx0 - 28, CENTER.y - 8), Vector2(cx0 - 30, CENTER.y - 4), Vector2(cx0 - 27, CENTER.y - 16)], keep, 3, 0.75)
+    _try_any(T + "keep.png", [Vector2(cx0 + 28, CENTER.y - 8), Vector2(cx0 + 30, CENTER.y - 4), Vector2(cx0 + 27, CENTER.y - 16)], keep, 3, 0.75)
+    _try_any(T + "windmill.png", [Vector2(cx0 + 24, CENTER.y + 22), Vector2(cx0 + 26, CENTER.y + 18), Vector2(cx0 + 22, CENTER.y + 24)], keep, 2, 0.6)
+    _try_any(T + "tower.png", [Vector2(cx0 - 24, CENTER.y + 22), Vector2(cx0 - 26, CENTER.y + 18), Vector2(cx0 - 22, CENTER.y + 24)], keep, 2, 0.8)
+    # tembok keliling (elips) + ubin dasar; jalan tanah dibiarkan terbuka sebagai gerbang
+    var ring: Array = []
+    for y in range(CENTER.y - 33, CENTER.y + 34):
+        for x in range(CENTER.x - 37, CENTER.x + 38):
+            if not in_bounds(Vector2i(x, y)):
+                continue
+            var ex: float = float(x - CENTER.x) / TOWN_RX
+            var ey: float = float(y - CENTER.y) / TOWN_RY
+            var e: float = ex * ex + ey * ey
+            if e >= 0.9 and e < 1.0:
+                ring.append(Vector2i(x, y))
+    for c in ring:
+        var ci2: int = idx(c.x, c.y)
+        var kk: int = kind[ci2]
+        if kk == K.TREE or kk == K.BUSH or kk == K.ROCK or kk == K.STUMP:
+            kind[ci2] = K.GROUND
+            ore.erase(ci2)
+    for c in ring:
+        var ci3: int = idx(c.x, c.y)
+        if kind[ci3] != K.GROUND:
+            continue
+        kind[ci3] = K.HOUSE
+        _decal(T + "wall_tile.png", float(c.x * TILE + 16), float(c.y * TILE))
+        if (c.x + c.y) % 2 == 0:
+            var wt: Texture2D = _dtex(T + "wallblock.png")
+            if wt != null:
+                var wsz: Vector2 = wt.get_size()
+                var wby: float = float((c.y + 1) * TILE)
+                castle_props.append({"t": T + "wallblock.png", "p": Vector2(float(c.x * TILE + 16) - wsz.x / 2.0, wby - wsz.y), "s": wsz, "by": wby})
+    # sebaran benda kecil di dalam tembok
+    var small_solid := ["barrel_1", "barrel_2", "crate_1", "crate_2", "crate_3", "basket", "bench", "trough", "cart", "planter", "hedge", "bush_1", "bush_2", "bush_3", "pine_1", "pine_2", "sign_1", "sign_2", "post", "notice", "clock", "cart2"]
+    var flat := ["flw_1", "flw_2", "flw_3", "flw_4", "flw_5", "bed"]
+    var wells := 0
+    for y in range(CENTER.y - 30, CENTER.y + 31):
+        for x in range(CENTER.x - 34, CENTER.x + 35):
+            var ex2: float = float(x - CENTER.x) / (TOWN_RX - 2.5)
+            var ey2: float = float(y - CENTER.y) / (TOWN_RY - 2.5)
+            if ex2 * ex2 + ey2 * ey2 >= 1.0 or not in_bounds(Vector2i(x, y)):
+                continue
+            if kind[idx(x, y)] != K.GROUND:
+                continue
+            var roll: float = r.randf()
+            if roll < 0.035:
+                _decal(T + flat[r.randi() % flat.size()] + ".png", float(x * TILE + 16), float(y * TILE))
+            elif roll < 0.058:
+                var nm: String = small_solid[r.randi() % small_solid.size()]
+                _tp(T + nm + ".png", x, y, keep, 1)
+    for i in 6:
+        _try_any(T + "well.png", [Vector2(cx0 - 20 + i * 8, CENTER.y + 14 + (i % 2) * 6)], keep, 1)
+    # pagar & tiang lampu sepanjang jalan melintang
+    for lx in range(CENTER.x - 28, CENTER.x + 30, 7):
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, CENTER.y + 8, keep, 1)
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, CENTER.y + 18, keep, 1)
     castle_props.sort_custom(func(a, c): return float(a["by"]) < float(c["by"]))
 
 
@@ -1770,9 +1915,15 @@ func _draw_structures(ci: CanvasItem, area: Rect2) -> void:
         if hr.intersects(area):
             var hcx: float = float(int(hs["x"]) * TILE) + float(int(hs["w"]) * TILE) * 0.5
             var hby: float = float((int(hs["y"]) + int(hs["h"])) * TILE) - 2.0
-            _apron(ci, hcx, hby, float(int(hs["w"]) * TILE) * 0.62, MAP_COL[int(hs.get("biome", 0))].darkened(0.45), int(hs["x"]) * 131 + int(hs["y"]))
+            if String(hs.get("spr", "")) == "":
+                _apron(ci, hcx, hby, float(int(hs["w"]) * TILE) * 0.62, MAP_COL[int(hs.get("biome", 0))].darkened(0.45), int(hs["x"]) * 131 + int(hs["y"]))
             Art.ellipse(ci, Vector2(hcx, hby), float(int(hs["w"]) * TILE) * 0.52, 9.0, Color(0, 0, 0, 0.2), 20)
-            Art.draw_house(ci, int(hs["x"]) * TILE, int(hs["y"]) * TILE, hs["w"], hs["h"], hs["kind"], hs["variant"], int(hs.get("biome", 0)))
+            var hspr: String = String(hs.get("spr", ""))
+            if hspr != "" and _dtex(hspr) != null:
+                var ht: Texture2D = _dtex(hspr)
+                ci.draw_texture(ht, Vector2(hcx - ht.get_width() / 2.0, hby + 6.0 - ht.get_height()))
+            else:
+                Art.draw_house(ci, int(hs["x"]) * TILE, int(hs["y"]) * TILE, hs["w"], hs["h"], hs["kind"], hs["variant"], int(hs.get("biome", 0)))
     for lr in LAIRS:
         var lc: Vector2 = cell_center(lr["cell"])
         if Rect2(lc - Vector2(190, 190), Vector2(380, 380)).intersects(area):
@@ -1894,7 +2045,8 @@ func _draw_cell(ci: CanvasItem, x: int, y: int) -> void:
         K.ROCK:
             Art.draw_rock(ci, pos + Vector2(16, 17), String(ore.get(i, "stone")), IDS[b], hv / 3)
         K.HOUSE:
-            pass
+            if plaza_cells.has(i):
+                ci.draw_texture(plaza_tex, pos)
 
 
 func _is_hill(x: int, y: int) -> bool:
