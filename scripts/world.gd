@@ -2205,6 +2205,8 @@ func _draw_cell(ci: CanvasItem, x: int, y: int) -> void:
             return
         K.PLAZA:
             ci.draw_texture(plaza_tex, pos)
+            if world_id == 0 and b == 0:
+                _town_road_curb(ci, x, y, pos)
             return
     # tanah dasar + variasi warna + percampuran antar biome
     var tn: float = _tone_at(x, y)
@@ -2415,17 +2417,17 @@ func _town_sidewalk(ci: CanvasItem, x: int, y: int, pos: Vector2) -> void:
     var stone := Color(0.48, 0.46, 0.41, 0.92)
     var seam := Color(0.22, 0.21, 0.19, 0.8)
     var highlight := Color(0.72, 0.68, 0.59, 0.72)
-    if get_kind(Vector2i(x, y - 1)) == K.DIRT:
+    if get_kind(Vector2i(x, y - 1)) == K.DIRT or get_kind(Vector2i(x, y - 1)) == K.PLAZA:
         ci.draw_rect(Rect2(pos.x, pos.y, TILE, 5), stone)
         ci.draw_rect(Rect2(pos.x, pos.y + 4, TILE, 1), seam)
         ci.draw_line(pos + Vector2(0, 1), pos + Vector2(TILE, 1), highlight, 1.0)
-    if get_kind(Vector2i(x, y + 1)) == K.DIRT:
+    if get_kind(Vector2i(x, y + 1)) == K.DIRT or get_kind(Vector2i(x, y + 1)) == K.PLAZA:
         ci.draw_rect(Rect2(pos.x, pos.y + TILE - 5, TILE, 5), stone)
         ci.draw_rect(Rect2(pos.x, pos.y + TILE - 5, TILE, 1), seam)
-    if get_kind(Vector2i(x - 1, y)) == K.DIRT:
+    if get_kind(Vector2i(x - 1, y)) == K.DIRT or get_kind(Vector2i(x - 1, y)) == K.PLAZA:
         ci.draw_rect(Rect2(pos.x, pos.y, 5, TILE), stone)
         ci.draw_rect(Rect2(pos.x + 4, pos.y, 1, TILE), seam)
-    if get_kind(Vector2i(x + 1, y)) == K.DIRT:
+    if get_kind(Vector2i(x + 1, y)) == K.DIRT or get_kind(Vector2i(x + 1, y)) == K.PLAZA:
         ci.draw_rect(Rect2(pos.x + TILE - 5, pos.y, 5, TILE), stone)
         ci.draw_rect(Rect2(pos.x + TILE - 5, pos.y, 1, TILE), seam)
 
@@ -2434,14 +2436,14 @@ func _town_sidewalk(ci: CanvasItem, x: int, y: int, pos: Vector2) -> void:
 func _town_road_curb(ci: CanvasItem, x: int, y: int, pos: Vector2) -> void:
     var edge := Color(0.38, 0.36, 0.32, 0.95)
     var light := Color(0.66, 0.62, 0.54, 0.75)
-    if get_kind(Vector2i(x, y - 1)) != K.DIRT:
+    if get_kind(Vector2i(x, y - 1)) != K.DIRT and get_kind(Vector2i(x, y - 1)) != K.PLAZA:
         ci.draw_rect(Rect2(pos.x, pos.y, TILE, 2), edge)
         ci.draw_line(pos + Vector2(0, 1), pos + Vector2(TILE, 1), light, 1.0)
-    if get_kind(Vector2i(x, y + 1)) != K.DIRT:
+    if get_kind(Vector2i(x, y + 1)) != K.DIRT and get_kind(Vector2i(x, y + 1)) != K.PLAZA:
         ci.draw_rect(Rect2(pos.x, pos.y + TILE - 2, TILE, 2), edge)
-    if get_kind(Vector2i(x - 1, y)) != K.DIRT:
+    if get_kind(Vector2i(x - 1, y)) != K.DIRT and get_kind(Vector2i(x - 1, y)) != K.PLAZA:
         ci.draw_rect(Rect2(pos.x, pos.y, 2, TILE), edge)
-    if get_kind(Vector2i(x + 1, y)) != K.DIRT:
+    if get_kind(Vector2i(x + 1, y)) != K.DIRT and get_kind(Vector2i(x + 1, y)) != K.PLAZA:
         ci.draw_rect(Rect2(pos.x + TILE - 2, pos.y, 2, TILE), edge)
 
 
