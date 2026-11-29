@@ -9,14 +9,14 @@ const Chunk = preload("res://scripts/chunk.gd")
 
 const CastleDeco = preload("res://scripts/castle_deco.gd")
 const TILE := 32
-const W := 1024
-const H := 1024
+var W := 1024
+var H := 1024
 const CH := 16
 const CHUNK_PX := CH * TILE            # 512 px
 const BAKE_PER_FRAME := 2              # chunk yang digambar per frame saat loading
-const CENTER := Vector2i(512, 512)
+var CENTER := Vector2i(512, 512)
 const OLD_C := Vector2i(64, 48)        # pusat koordinat desain desa lama
-const VO := Vector2i(448, 464)          # = CENTER - OLD_C
+var VO := Vector2i(448, 464)            # = CENTER - OLD_C
 # Pengaturan streaming chunk: hanya chunk di sekitar pemain yang ada di memori
 const STREAM_LOAD := 1                 # bake chunk dalam jarak ini (satuan chunk)
 const STREAM_KEEP := 2                 # buang chunk yang lebih jauh dari ini
@@ -46,7 +46,7 @@ const WORLD_BIOMES := [
     [0, 10],
 ]
 const PORTAL_W1 := Vector2i(712, 272)   # portal ke World 2, di jalur hutan timur laut
-const PORTAL_W2 := Vector2i(512, 456)   # portal kembali ke World 1, di utara desa pos
+const PORTAL_W2 := Vector2i(256, 114)   # portal kembali ke World 1, di utara desa pos (World 2 tetap memakai ukuran lama)
 # Portal di dunia utama: ke World 2 dan ke dunia biome tersendiri (Shadow, Undefined, Abyssal, Sakura, Mushroom)
 const PORTALS_MAIN := [
     {"cell": Vector2i(712, 272), "to": 1, "label": "WORLD 2 • LV 200+", "lv": 200},
@@ -126,6 +126,12 @@ var _player_ref = null
 func _ready() -> void:
     add_to_group("world")
     world_id = clampi(Game.world_id(), 0, WORLD_BIOMES.size() - 1)
+    # Hanya World 1 yang diperluas; world lain tetap memakai ukuran dan koordinat lama.
+    if world_id != 0:
+        W = 512
+        H = 256
+        CENTER = Vector2i(256, 128)
+        VO = Vector2i(192, 80)
     sd = (int(Game.world_seed) + world_id * 7919) & 0x7fffffff
     LAIRS = LAIRS_W1.duplicate() if world_id == 0 else []
     open_by_biome.resize(IDS.size())
@@ -145,11 +151,11 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ util
 # Koordinat peta lama (128x96) -> peta baru. vil = bagian desa (geser saja), far = daerah luar (diskala 1.5x)
-static func vil(c: Vector2i) -> Vector2i:
+func vil(c: Vector2i) -> Vector2i:
     return c + VO
 
 
-static func far(c: Vector2i) -> Vector2i:
+func far(c: Vector2i) -> Vector2i:
     var d: Vector2 = Vector2(c - OLD_C) * 1.5
     return CENTER + Vector2i(roundi(d.x * 2.0), roundi(d.y * 4.0))
 
