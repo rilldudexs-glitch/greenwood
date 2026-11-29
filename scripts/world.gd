@@ -61,8 +61,8 @@ const REG_SNOW := [Vector2(123, 0), Vector2(393, 0), Vector2(393, 57), Vector2(1
 const REG_DESERT := [Vector2(0, 72), Vector2(75, 70), Vector2(97, 121), Vector2(170, 123), Vector2(172, 173), Vector2(187, 213), Vector2(167, 200), Vector2(117, 193), Vector2(72, 227), Vector2(0, 233)]
 const REG_VOLCANO := [Vector2(57, 245), Vector2(103, 237), Vector2(227, 238), Vector2(233, 217), Vector2(333, 217), Vector2(333, 256), Vector2(57, 256)]
 const REG_ENCHANT := [Vector2(345, 158), Vector2(447, 130), Vector2(512, 128), Vector2(512, 256), Vector2(345, 256)]
-const TOWN_RX := 92.0
-const TOWN_RY := 78.0
+const TOWN_RX := 102.0
+const TOWN_RY := 87.0
 
 var world_id := 0
 var LAIRS: Array = []
@@ -544,19 +544,19 @@ func _place_town_houses(rng: RandomNumberGenerator) -> void:
     var y_max: int = CENTER.y + int(TOWN_RY) - 5
 
     # Boulevard kerajaan utara-selatan dan jalan utama timur-barat.
-    for y in range(y_min - 3, y_max + 3):
+    for y in range(CENTER.y - int(TOWN_RY) - 3, CENTER.y + int(TOWN_RY) + 4):
         for x in range(CENTER.x - 2, CENTER.x + 2):
             _road(x, y)
-    for x in range(x_min - 3, x_max + 3):
+    for x in range(CENTER.x - int(TOWN_RX) - 3, CENTER.x + int(TOWN_RX) + 4):
         for y in range(CENTER.y - 2, CENTER.y + 2):
             _road(x, y)
 
     # Jalan distrik lebar dua tile; membentuk blok yang saling terhubung.
-    for sx in range(x_min + 15, x_max - 2, 20):
+    for sx in range(x_min + 15, x_max - 2, 60):
         for y in range(y_min - 2, y_max + 2):
             _road(sx, y)
             _road(sx + 1, y)
-    for sy in range(y_min + 12, y_max - 2, 16):
+    for sy in range(y_min + 12, y_max - 2, 40):
         for x in range(x_min - 2, x_max + 2):
             _road(x, sy)
             _road(x, sy + 1)
@@ -635,6 +635,27 @@ func _place_town_houses(rng: RandomNumberGenerator) -> void:
 
     if houses.size() < target:
         push_warning("Ibu kota hanya berhasil menempatkan %d dari target %d rumah" % [houses.size(), target])
+
+    # Sambungkan empat gerbang kota ke jaringan jalan dunia di luar tembok.
+    var city_gates: Array[Vector2i] = [
+        Vector2i(CENTER.x, CENTER.y - int(TOWN_RY)),
+        Vector2i(CENTER.x + int(TOWN_RX), CENTER.y),
+        Vector2i(CENTER.x, CENTER.y + int(TOWN_RY)),
+        Vector2i(CENTER.x - int(TOWN_RX), CENTER.y)
+    ]
+    var exits: Array = _anchor_points()
+    for portal in PORTALS_MAIN:
+        exits.append(portal["cell"])
+    for gi in city_gates.size():
+        var best_exit: Vector2i = exits[0]
+        var best_dist: float = 1.0e9
+        for exit_cell in exits:
+            var d: float = Vector2(city_gates[gi]).distance_to(Vector2(exit_cell))
+            if d < best_dist:
+                best_dist = d
+                best_exit = exit_cell
+        _wind_road(Vector2(city_gates[gi]), Vector2(best_exit), 12.0, 810 + gi, rng, true, 2)
+
     # lahan portal dibersihkan
     for pt in portals():
         var pc: Vector2i = pt["cell"]
