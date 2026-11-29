@@ -456,9 +456,9 @@ func _generate() -> void:
                         p_bush = 0.035
                         p_rock = 0.012
                     elif meadow_v < -0.16:
-                        p_tree = 0.72 if nv > -0.15 else 0.22
-                        p_bush = 0.10
-                        p_rock = 0.025
+                        p_tree = 0.52 if nv > -0.15 else 0.17
+                        p_bush = 0.06
+                        p_rock = 0.02
                     else:
                         p_tree = 0.36 if nv > 0.0 else 0.09
                         p_bush = 0.075
@@ -1976,10 +1976,13 @@ func update_collision_ring(pos: Vector2, force: bool = false) -> void:
                 _build_chunk_collision(near_ck)
     for key in cbodies.keys():
         var want: bool = absi(key.x - ck.x) <= 1 and absi(key.y - ck.y) <= 1
-        var m: int = Node.PROCESS_MODE_INHERIT if want else Node.PROCESS_MODE_DISABLED
         var body: StaticBody2D = cbodies[key]
-        if body.process_mode != m:
-            body.process_mode = m
+        if want:
+            if body.process_mode != Node.PROCESS_MODE_INHERIT:
+                body.process_mode = Node.PROCESS_MODE_INHERIT
+        else:
+            body.queue_free()
+            cbodies.erase(key)
 
 
 func _set_kind(c: Vector2i, k: int) -> void:
