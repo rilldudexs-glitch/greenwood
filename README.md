@@ -3,7 +3,7 @@
 Buka folder ini di Godot 4.x lalu tekan F5. Scene utama: `scenes/title.tscn`.
 
 ## Fitur
-- Dunia terbuka 1024x1024 tile: Kerajaan Greenwood menjadi pusat peradaban, dikelilingi hutan luas, padang rumput alami, gurun barat, wilayah salju utara, Gunung Api selatan, dan Enchanted Forest tenggara. Jalan, sungai, danau, bukit, serta zona leveling tersebar di wilayah luar kerajaan.
+- World 1 diperluas menjadi 1024x1024 tile: Kerajaan Greenwood menjadi pusat peradaban, dikelilingi hutan luas, padang rumput alami, gurun barat, wilayah salju utara, Gunung Api selatan, dan Enchanted Forest tenggara. Jalan, sungai, danau, bukit, serta zona leveling tersebar di wilayah luar kerajaan.
 - 4 bos opsional dengan gaya berbeda: Ent Kuno, Ratu Kalajengking, Yeti Perkasa, Naga Api.
 - Monster: slime, lebah, sapi, ayam, ular, fiend, wisp, **goblin** (berkelompok, serang-mundur), **laba-laba** (menerkam + jaring), **ogre** (hantaman tanah) dan **ogre merah** (seruduk + mengamuk).
 - Stat: STR, INT, VIT, DEX, LUK. HP/MP berupa angka (awal 100/100). +2 poin stat tiap naik level.
