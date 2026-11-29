@@ -1,5 +1,5 @@
 extends Node2D
-# Dunia terbuka 512x256 tile. Ada dua dunia terpisah (Game.world_id()):
+# Dunia terbuka 1024x1024 tile. World 1 punya kerajaan pusat, hutan luas, padang rumput, dan frontier biome.
 #   World 1 = desa + hutan/gurun/salju/gunung api + biome 5-10 (Shadow .. Mushroom)
 #   World 2 = desa pos (hub) + biome 11-14 (Ethergrooves .. Verdan)
 # Semua wilayah terhubung oleh jalan tanah berkelok dan dirender dengan chunk streaming.
@@ -9,12 +9,12 @@ const Chunk = preload("res://scripts/chunk.gd")
 
 const CastleDeco = preload("res://scripts/castle_deco.gd")
 const TILE := 32
-const W := 512
-const H := 256
+const W := 1024
+const H := 1024
 const CH := 16
 const CHUNK_PX := CH * TILE            # 512 px
 const BAKE_PER_FRAME := 2              # chunk yang digambar per frame saat loading
-const CENTER := Vector2i(256, 128)
+const CENTER := Vector2i(512, 512)
 const OLD_C := Vector2i(64, 48)        # pusat koordinat desain desa lama
 const VO := Vector2i(192, 80)           # = CENTER - OLD_C
 # Pengaturan streaming chunk: hanya chunk di sekitar pemain yang ada di memori
@@ -30,10 +30,10 @@ enum K { GROUND, DIRT, PLAZA, WATER, TREE, BUSH, ROCK, HOUSE, STUMP, CLIFF }
 
 # Sarang bos World 1 (koordinat absolut; digeser dari peta lama 256x192 ke pusat baru)
 const LAIRS_W1 := [
-    {"biome": 1, "style": "ent", "cell": Vector2i(100, 32), "name": "Ent Kuno"},
-    {"biome": 2, "style": "scorpion", "cell": Vector2i(60, 160), "name": "Ratu Kalajengking"},
-    {"biome": 3, "style": "yeti", "cell": Vector2i(330, 24), "name": "Yeti Perkasa"},
-    {"biome": 4, "style": "dragon", "cell": Vector2i(120, 244), "name": "Naga Api"},
+    {"biome": 1, "style": "ent", "cell": Vector2i(200, 128), "name": "Ent Kuno"},
+    {"biome": 2, "style": "scorpion", "cell": Vector2i(120, 640), "name": "Ratu Kalajengking"},
+    {"biome": 3, "style": "yeti", "cell": Vector2i(660, 96), "name": "Yeti Perkasa"},
+    {"biome": 4, "style": "dragon", "cell": Vector2i(240, 976), "name": "Naga Api"},
 ]
 # Biome yang ada di tiap dunia (indeks = id dunia)
 const WORLD_BIOMES := [
@@ -45,18 +45,18 @@ const WORLD_BIOMES := [
     [0, 9],
     [0, 10],
 ]
-const PORTAL_W1 := Vector2i(356, 68)    # portal ke World 2 (CENTER + (100, -60))
-const PORTAL_W2 := Vector2i(256, 114)   # portal kembali ke World 1, di utara desa pos
+const PORTAL_W1 := Vector2i(712, 272)   # portal ke World 2, di jalur hutan timur laut
+const PORTAL_W2 := Vector2i(512, 456)   # portal kembali ke World 1, di utara desa pos
 # Portal di dunia utama: ke World 2 dan ke dunia biome tersendiri (Shadow, Undefined, Abyssal, Sakura, Mushroom)
 const PORTALS_MAIN := [
-    {"cell": Vector2i(356, 68), "to": 1, "label": "WORLD 2 • LV 200+", "lv": 200},
-    {"cell": Vector2i(25, 22), "to": 2, "label": "SHADOW REACH • LV 330+", "lv": 330},
-    {"cell": Vector2i(430, 30), "to": 3, "label": "UNDEFINED LAND • LV 420+", "lv": 420},
-    {"cell": Vector2i(480, 80), "to": 4, "label": "ABYSSAL LAND • LV 490+", "lv": 490},
-    {"cell": Vector2i(420, 110), "to": 5, "label": "SAKURA VALLEY • LV 640+", "lv": 640},
-    {"cell": Vector2i(30, 62), "to": 6, "label": "MUSHROOM KINGDOM • LV 700+", "lv": 700},
+    {"cell": Vector2i(712, 272), "to": 1, "label": "WORLD 2 • LV 200+", "lv": 200},
+    {"cell": Vector2i(50, 88), "to": 2, "label": "SHADOW REACH • LV 330+", "lv": 330},
+    {"cell": Vector2i(860, 120), "to": 3, "label": "UNDEFINED LAND • LV 420+", "lv": 420},
+    {"cell": Vector2i(960, 320), "to": 4, "label": "ABYSSAL LAND • LV 490+", "lv": 490},
+    {"cell": Vector2i(840, 440), "to": 5, "label": "SAKURA VALLEY • LV 640+", "lv": 640},
+    {"cell": Vector2i(60, 248), "to": 6, "label": "MUSHROOM KINGDOM • LV 700+", "lv": 700},
 ]
-# Wilayah World 1 (petak tile). Di luar semuanya = Hutan Greenwood. Gurun di barat, salju di atas, gunung api memanjang di bawah.
+# Wilayah World 1 memakai koordinat desain lama yang dipetakan 2x horizontal dan 4x vertikal ke peta 1024x1024. Sisa wilayah = Hutan Greenwood.
 const REG_SNOW := [Vector2(123, 0), Vector2(393, 0), Vector2(393, 57), Vector2(132, 48), Vector2(122, 42)]
 const REG_DESERT := [Vector2(0, 72), Vector2(75, 70), Vector2(97, 121), Vector2(170, 123), Vector2(172, 173), Vector2(187, 213), Vector2(167, 200), Vector2(117, 193), Vector2(72, 227), Vector2(0, 233)]
 const REG_VOLCANO := [Vector2(57, 245), Vector2(103, 237), Vector2(227, 238), Vector2(233, 217), Vector2(333, 217), Vector2(333, 256), Vector2(57, 256)]
@@ -105,6 +105,7 @@ var open_by_biome: Array = []
 var sd := 0
 var _acc := 0.0
 var _noise_tree := FastNoiseLite.new()
+var _noise_meadow := FastNoiseLite.new()
 var _trail_dirty := {}            # chunk yang tabrakannya perlu dibangun ulang setelah jalan kecil digali
 var trunk_pts: Array = []        # titik-titik jalan utama (untuk menyambung gubuk)
 var safe_zones: Array = []       # Rect2i sel: area gubuk/perumahan (monster tidak muncul di sini)
@@ -133,6 +134,8 @@ func _ready() -> void:
     _load_textures()
     _noise_tree.seed = sd + 13
     _noise_tree.frequency = 0.09
+    _noise_meadow.seed = sd + 19
+    _noise_meadow.frequency = 0.014
     _generate()
     _build_house_soft_mask()
     _build_collision()
@@ -148,7 +151,7 @@ static func vil(c: Vector2i) -> Vector2i:
 
 static func far(c: Vector2i) -> Vector2i:
     var d: Vector2 = Vector2(c - OLD_C) * 1.5
-    return CENTER + Vector2i(roundi(d.x), roundi(d.y))
+    return CENTER + Vector2i(roundi(d.x * 2.0), roundi(d.y * 4.0))
 
 
 func _h(x: int, y: int, s: int) -> int:
@@ -256,7 +259,7 @@ func portal_pos() -> Vector2:
 func _anchor_points() -> Array:
     var out: Array = []
     if world_id == 0:
-        return [Vector2i(258, 30), Vector2i(80, 150), Vector2i(195, 236), Vector2i(420, 190)]
+        return [Vector2i(512, 100), Vector2i(160, 600), Vector2i(480, 980), Vector2i(900, 720)]
     var n: int = 5 if world_id == 1 else 4
     var r: float = 100.0 if world_id == 1 else 70.0
     for k in n:
@@ -392,8 +395,8 @@ func _generate() -> void:
                 b = 11 + sector2
             else:
                 # World 1: petak wilayah (garis batas digoyang noise supaya tidak kaku). Sisanya Hutan Greenwood.
-                var wx: float = float(x) + wob.get_noise_2d(x, y) * 4.0
-                var wy: float = float(y) + wob2.get_noise_2d(x, y) * 4.0
+                var wx: float = 256.0 + (float(x) - float(CENTER.x)) * 0.5 + wob.get_noise_2d(x, y) * 2.0
+                var wy: float = 128.0 + (float(y) - float(CENTER.y)) * 0.25 + wob2.get_noise_2d(x, y) * 1.0
                 if _in_poly(wx, wy, REG_SNOW):
                     b = 3
                 elif _in_poly(wx, wy, REG_DESERT):
@@ -438,6 +441,7 @@ func _generate() -> void:
             var r1: float = float(hv % 1000) / 1000.0
             var r2: float = float((hv / 1000) % 1000) / 1000.0
             var nv: float = _noise_tree.get_noise_2d(x, y)
+            var meadow_v: float = _noise_meadow.get_noise_2d(x, y)
             var p_tree := 0.0
             var p_bush := 0.0
             var p_rock := 0.0
@@ -446,9 +450,19 @@ func _generate() -> void:
                     p_tree = 0.012
                     p_bush = 0.03
                 1:
-                    p_tree = 0.6 if nv > 0.05 else 0.05
-                    p_bush = 0.07
-                    p_rock = 0.02
+                    # Hutan punya kantong padang rumput luas, hutan rapat, dan zona peralihan.
+                    if meadow_v > 0.16:
+                        p_tree = 0.025
+                        p_bush = 0.035
+                        p_rock = 0.012
+                    elif meadow_v < -0.16:
+                        p_tree = 0.72 if nv > -0.15 else 0.22
+                        p_bush = 0.10
+                        p_rock = 0.025
+                    else:
+                        p_tree = 0.36 if nv > 0.0 else 0.09
+                        p_bush = 0.075
+                        p_rock = 0.02
                 2:
                     p_tree = 0.05 if nv > 0.2 else 0.012
                     p_bush = 0.05
@@ -1892,9 +1906,10 @@ func attach_house_layer(parent: Node2D) -> void:
 
 
 func _build_collision() -> void:
-    for cy in range(H / CH):
-        for cx in range(W / CH):
-            _build_chunk_collision(Vector2i(cx, cy))
+    # Jangan membuat 4096 StaticBody saat world 1 membesar. Collision dibuat hanya
+    # untuk ring 3x3 di sekitar pemain, lalu dipindahkan saat pemain pindah chunk.
+    _col_center = Vector2i(-99, -99)
+    update_collision_ring(spawn_point(), true)
 
 
 func _build_chunk_collision(ck: Vector2i) -> void:
@@ -1952,12 +1967,19 @@ func update_collision_ring(pos: Vector2, force: bool = false) -> void:
     if ck == _col_center and not force:
         return
     _col_center = ck
+    for dy in range(-1, 2):
+        for dx in range(-1, 2):
+            var near_ck := ck + Vector2i(dx, dy)
+            if near_ck.x < 0 or near_ck.y < 0 or near_ck.x >= W / CH or near_ck.y >= H / CH:
+                continue
+            if not cbodies.has(near_ck):
+                _build_chunk_collision(near_ck)
     for key in cbodies.keys():
         var want: bool = absi(key.x - ck.x) <= 1 and absi(key.y - ck.y) <= 1
         var m: int = Node.PROCESS_MODE_INHERIT if want else Node.PROCESS_MODE_DISABLED
-        var b: StaticBody2D = cbodies[key]
-        if b.process_mode != m:
-            b.process_mode = m
+        var body: StaticBody2D = cbodies[key]
+        if body.process_mode != m:
+            body.process_mode = m
 
 
 func _set_kind(c: Vector2i, k: int) -> void:
@@ -2121,10 +2143,13 @@ func _patch_cell(c: Vector2i) -> void:
 func _compute_reachable() -> void:
     reachable_mask.resize(W * H)
     var start: Vector2i = Vector2i(CENTER.x, CENTER.y + 3)
-    var stack: Array[Vector2i] = [start]
+    # PackedInt32Array menghindari Array Vector2i raksasa saat flood-fill map 1M tile.
+    var stack := PackedInt32Array()
+    stack.append(idx(start.x, start.y))
     reachable_mask[idx(start.x, start.y)] = 1
     while not stack.is_empty():
-        var cur: Vector2i = stack.pop_back()
+        var cur_i: int = stack.pop_back()
+        var cur := Vector2i(cur_i % W, int(cur_i / W))
         for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
             var n: Vector2i = cur + d
             if not in_bounds(n):
@@ -2132,9 +2157,11 @@ func _compute_reachable() -> void:
             var ni := idx(n.x, n.y)
             if reachable_mask[ni] == 0 and not is_solid_cell(n):
                 reachable_mask[ni] = 1
-                stack.append(n)
-    for y in H:
-        for x in W:
+                stack.append(ni)
+    # Titik spawn/monster/NPC cukup disampel tiap 2 tile; mengurangi pemakaian RAM
+    # open_by_biome tanpa membuat zona penempatan terasa jarang.
+    for y in range(0, H, 2):
+        for x in range(0, W, 2):
             var i := idx(x, y)
             if reachable_mask[i] == 1 and _is_open(Vector2i(x, y), 1) and not _in_safe_zone(x, y):
                 open_by_biome[biome[i]].append(Vector2i(x, y))
