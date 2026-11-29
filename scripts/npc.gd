@@ -198,31 +198,22 @@ func _ready() -> void:
                 lines = LINES[randi() % LINES.size()]
                 if npc_name == "Warga":
                     npc_name = _pick_name()
+    # Warga biasa benar-benar statis: tidak memproses arah hadap atau animasi.
+    # Hanya NPC rahasia yang tetap memproses syarat kemunculannya.
+    set_process(_veiled)
 
 
-# NPC tidak berjalan; hanya menoleh ke pemain yang mendekat. Gambar ulang jarang (10 Hz)
-# dan hanya kalau dekat layar.
+# NPC kota/desa tidak bergerak dan tidak menoleh. NPC rahasia tetap memeriksa
+# syarat kemunculan secara ringan sampai terlihat.
 func _process(delta: float) -> void:
-    _t += delta
-    _rd += delta
-    if player == null:
+    if not _veiled:
+        set_process(false)
         return
-    var to: Vector2 = player.global_position - global_position
-    var d2: float = to.length_squared()
-    if d2 > 160000.0:
-        return
-    if _veiled:
-        _veil_t += delta
-        if _veil_t >= 1.0:
-            _veil_t = 0.0
-            if Secrets.trigger_ok(role, get_tree().current_scene):
-                _unveil()
-        return
-    if d2 < 6400.0:
-        _set_dir(to)
-    if _rd >= 0.1:
-        _rd = 0.0
-        queue_redraw()
+    _veil_t += delta
+    if _veil_t >= 1.0:
+        _veil_t = 0.0
+        if Secrets.trigger_ok(role, get_tree().current_scene):
+            _unveil()
 
 
 # nama warga unik (tidak kembar) sampai daftar habis, lalu diulang
@@ -241,6 +232,7 @@ static func _pick_name() -> String:
 
 func _unveil() -> void:
     _veiled = false
+    set_process(false)
     add_to_group("npcs")
     Game.p["secrets"][role + "_seen"] = true
     var main = get_tree().current_scene
