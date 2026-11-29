@@ -541,7 +541,7 @@ func _generate() -> void:
             # Sebagian rumah di jalan kota memakai siluet rumah samping dari atlas baru;
             # rumah lain tetap memakai sprite lama agar kota tidak terlihat seragam.
             if houses.size() == 2 or houses.size() == 14:
-                hspr = "res://assets/houses/refresh/village_side_64.png"
+                hspr = "res://assets/houses/b1_blue.png" if houses.size() == 2 else "res://assets/houses/b1_red.png"
             else:
                 var hn: int = int(TOWN_SPR[pl[2]]) if TOWN_SPR.has(pl[2]) else int(TOWN_HOUSE_POOL[(houses.size() * 7 + int(pl[3])) % TOWN_HOUSE_POOL.size()])
                 hspr = "res://assets/town/house_%02d.png" % hn
@@ -658,6 +658,53 @@ func _place_town_houses(rng: RandomNumberGenerator) -> void:
             _road(x0 + 4, yy)
         for xx in range(x0, x0 + 5):
             _road(xx, y0 + 3)
+
+    # Pass kedua mengisi celah lot yang tersisa dengan grid lebih rapat.
+    # Jalan yang sudah ada tetap dipertahankan; sel yang bukan tanah kosong tidak akan ditimpa.
+    for y0 in range(y_min, y_max - 3, 3):
+        if houses.size() >= target:
+            break
+        for x0 in range(x_min, x_max - 4, 4):
+            if houses.size() >= target:
+                break
+            if absi(x0 + 2 - CENTER.x) < 20 and absi(y0 + 1 - CENTER.y) < 30:
+                continue
+            var fits_dense := true
+            for yy in range(y0, y0 + 3):
+                for xx in range(x0, x0 + 4):
+                    if not in_bounds(Vector2i(xx, yy)) or biome[idx(xx, yy)] != 0 or kind[idx(xx, yy)] != K.GROUND:
+                        fits_dense = false
+                        break
+                if not fits_dense:
+                    break
+            if not fits_dense:
+                continue
+            var variant_seed_dense: int = _h(x0, y0, 137)
+            var house_no_dense: int = int(TOWN_HOUSE_POOL[(houses.size() * 11 + variant_seed_dense) % TOWN_HOUSE_POOL.size()])
+            var ax_dense: int = absi(x0 - CENTER.x)
+            var ay_dense: int = absi(y0 - CENTER.y)
+            var district_dense: String = "residential"
+            if ax_dense < 34 and ay_dense < 38:
+                district_dense = "market"
+            elif y0 > CENTER.y + 22:
+                district_dense = "outer"
+            elif x0 < CENTER.x - 30:
+                district_dense = "craft_west"
+            elif x0 > CENTER.x + 30:
+                district_dense = "craft_east"
+            for yy in range(y0, y0 + 3):
+                for xx in range(x0, x0 + 4):
+                    kind[idx(xx, yy)] = K.HOUSE
+            houses.append({
+                "x": x0, "y": y0, "w": 4, "h": 3,
+                "kind": "house", "variant": variant_seed_dense % 5,
+                "spr": "res://assets/town/house_%02d.png" % house_no_dense,
+                "district": district_dense
+            })
+            for yy in range(y0, y0 + 3):
+                _road(x0 + 4, yy)
+            for xx in range(x0, x0 + 5):
+                _road(xx, y0 + 3)
 
     if houses.size() < target:
         push_warning("Ibu kota hanya berhasil menempatkan %d dari target %d rumah" % [houses.size(), target])
@@ -1140,9 +1187,10 @@ func _decal(path: String, cx: float, top: float) -> void:
 # (pohon, semak, batu, pagar...) tersebar di sekeliling. Semua deterministik dari posisi kastil.
 func _castle_deco(site: Vector2i, cw: int, ch: int, vis_h: int, b: int) -> void:
     var id: String = IDS[b]
-    if not CastleDeco.DATA.has(id):
+    var deco_id: String = "forest" if id == "enchanted" else id
+    if not CastleDeco.DATA.has(deco_id):
         return
-    var D: Dictionary = CastleDeco.DATA[id]
+    var D: Dictionary = CastleDeco.DATA[deco_id]
     var r := RandomNumberGenerator.new()
     r.seed = site.x * 7919 + site.y * 104729 + b * 31
     var up: int = vis_h - ch
@@ -1620,7 +1668,7 @@ func _build_outpost(site: Vector2i, n_house: int, b: int, hamlet: bool, rng: Ran
         _wind_road(Vector2(start), Vector2(best), 5.0, 100 + site.x * 7 + site.y, rng, false)
 
     # Furniture ringan khas biome: gunakan atlas dekorasi biome yang sudah ada.
-    var deco_id: String = IDS[b]
+    var deco_id: String = "forest" if b == 8 else IDS[b]
     if CastleDeco.DATA.has(deco_id):
         var deco: Dictionary = CastleDeco.DATA[deco_id]
         var deco_keep: Array = []
@@ -1747,10 +1795,10 @@ func attach_house_layer(parent: Node2D) -> void:
             target_h = minf(156.0, float(tex.get_height()) * target_w / float(tex.get_width()))
         var spr := Sprite2D.new()
         spr.texture = tex
-        spr.centered = false
-        spr.position = Vector2(hcx - target_w * 0.5, hby + 6.0 - target_h)
+        spr.centered = true
+        spr.position = Vector2(hcx, hby + 6.0)
+        spr.offset = Vector2(0.0, -target_h * 0.5)
         spr.scale = Vector2(target_w / float(tex.get_width()), target_h / float(tex.get_height()))
-        spr.y_sort_origin = roundi(target_h)
         spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
         parent.add_child(spr)
 
