@@ -2224,7 +2224,8 @@ func _compute_reachable() -> void:
     stack.append(idx(start.x, start.y))
     reachable_mask[idx(start.x, start.y)] = 1
     while not stack.is_empty():
-        var cur_i: int = stack.pop_back()
+        var cur_i: int = stack[stack.size() - 1]
+        stack.resize(stack.size() - 1)
         var cur := Vector2i(cur_i % W, int(cur_i / W))
         for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
             var n: Vector2i = cur + d
