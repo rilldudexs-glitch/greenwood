@@ -8,7 +8,7 @@ var main
 var world
 var player
 var atmos
-var _items: Array = []      # {t: Texture2D, p: Vector2 (kiri-atas), s: Vector2, by: float}
+var items: Array = []      # {t: Texture2D, p: Vector2 (kiri-atas), s: Vector2, by: float}
 var _acc := 0.0
 var _last_cam := Vector2(-9999, -9999)
 var _last_h := -1.0
@@ -26,7 +26,7 @@ func setup(m, pl, w, at) -> void:
     for d in world.castle_props:
         var tex: Texture2D = world._dtex(String(d["t"]))
         if tex != null and tex.get_height() >= 24:
-            _items.append({"t": tex, "p": d["p"], "s": d["s"], "by": float(d["by"])})
+            items.append({"t": tex, "p": d["p"], "s": d["s"], "by": float(d["by"]), "nr": false, "occ": not String(d["t"]).contains("/portals/")})
     for hs in world.houses:
         var sp: String = String(hs.get("spr", ""))
         if sp == "":
@@ -36,7 +36,13 @@ func setup(m, pl, w, at) -> void:
             continue
         var hcx: float = float(int(hs["x"]) * 32) + float(int(hs["w"]) * 32) * 0.5
         var hby: float = float((int(hs["y"]) + int(hs["h"])) * 32) - 2.0
-        _items.append({"t": ht, "p": Vector2(hcx - ht.get_width() / 2.0, hby + 6.0 - ht.get_height()), "s": ht.get_size(), "by": hby})
+        var tw: float = float(ht.get_width())
+        var th: float = float(ht.get_height())
+        if sp.contains("/refresh/"):      # sama dengan world.attach_house_layer
+            tw = 84.0
+            th = minf(156.0, float(ht.get_height()) * tw / float(ht.get_width()))
+        # sprite rumah sudah jadi node Y-sort sendiri: di sini hanya bayangannya (nr = jangan digambar ulang)
+        items.append({"t": ht, "p": Vector2(hcx - tw / 2.0, hby + 6.0 - th), "s": Vector2(tw, th), "by": hby, "nr": true, "occ": false})
     for cs in world.castles:
         var ct: Texture2D = world.castle_by_biome[int(cs["biome"])]
         if ct == null:
@@ -44,7 +50,7 @@ func setup(m, pl, w, at) -> void:
         var px: float = float(int(cs["x"]) * 32)
         var base_y: float = float((int(cs["y"]) + int(cs["h"])) * 32)
         var wpx: float = float(int(cs["w"]) * 32)
-        _items.append({"t": ct, "p": Vector2(floorf(px + (wpx - ct.get_width()) / 2.0), base_y - ct.get_height() + 4.0), "s": ct.get_size(), "by": base_y - 6.0})
+        items.append({"t": ct, "p": Vector2(floorf(px + (wpx - ct.get_width()) / 2.0), base_y - ct.get_height() + 4.0), "s": ct.get_size(), "by": base_y - 6.0, "nr": false, "occ": true})
     z_index = 0
 
 
@@ -82,7 +88,7 @@ func _process(delta: float) -> void:
     vr = vr.grow(40.0)
     _vis = []
     if _alpha > 0.01:
-        for it in _items:
+        for it in items:
             var p: Vector2 = it["p"]
             var s: Vector2 = it["s"]
             var reach: float = s.y * (absf(_sx) + 0.3)
@@ -105,7 +111,8 @@ func _draw() -> void:
         # titik tekstur (u, v dari atas) -> (cx + u - w/2 + sx*z, by + sy*z), z = tinggi di atas dasar
         var org := Vector2(cx - s.x / 2.0 + _sx * hgt, by + _sy * hgt)
         draw_set_transform_matrix(Transform2D(Vector2(1.0, 0.0), Vector2(-_sx, -_sy), org))
-        draw_texture(t, Vector2.ZERO, col)
+        draw_texture_rect(t, Rect2(Vector2.ZERO, s), false, col)
     draw_set_transform_matrix(Transform2D.IDENTITY)
     for it in _vis:
-        draw_texture(it["t"], it["p"])
+        if not bool(it["nr"]):
+            draw_texture(it["t"], it["p"])
