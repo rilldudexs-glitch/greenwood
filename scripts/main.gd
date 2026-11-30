@@ -110,6 +110,7 @@ func _ready() -> void:
 	entities = Node2D.new()
 	entities.y_sort_enabled = true
 	add_child(entities)
+	world.attach_house_layer(entities)
 	fx_layer = Node2D.new()
 	add_child(fx_layer)
 	hud = HudScript.new()
@@ -350,35 +351,78 @@ func _spawn_npcs() -> void:
 		if ci == 0:
 			_add_npc("c_king", world.find_open(Vector2i(gx - 1, gy + 3)))
 			_add_npc("c_queen", world.find_open(Vector2i(gx + 3, gy + 3)))
-	var vr := RandomNumberGenerator.new()
-	vr.seed = int(Game.world_seed) + 5151
-	for i in (46 if world.world_id == 0 else 10):
-		_add_npc("villager", world.random_pos_in_biome(0, Vector2.ZERO, 0.0, vr))
-	# kastil gurun & hutan elf: penduduk tambahan di sekitar kastil supaya ramai
-	for cs3 in world.castles:
-		var cb3: int = int(cs3["biome"])
-		if cb3 != 2 and cb3 != 8:
-			continue
-		for k3 in 10:
-			var ox: int = int(cs3["x"]) + int(cs3["w"]) / 2 + vr.randi_range(-12, 12)
-			var oy: int = int(cs3["y"]) + int(cs3["h"]) + vr.randi_range(2, 9)
-			_add_npc("villager", world.find_open(Vector2i(ox, oy)))
-	# Penduduk di tiap perumahan/gubuk luar desa: satu warga per rumah di perumahan, separuh gubuk dihuni.
+	# Target penduduk per biome mengikuti skala distrik: pusat utama 450,
+	# wilayah besar 350, wilayah berkembang 250, dan wilayah terpencil 100.
+	# Gunung Api sengaja tanpa warga biasa; wilayah itu dihuni monster dan bukan permukiman.
+	# Jumlah ini adalah target TOTAL NPC per biome, termasuk tokoh khusus yang sudah dibuat di atas.
+	var resident_targets := {
+			0: 450,
+			1: 250, 2: 250, 3: 250, 4: 0,
+		5: 100, 6: 100, 7: 100,
+		8: 350, 9: 350, 10: 350,
+		11: 350, 12: 350,
+		13: 250, 14: 250, 15: 250
+	}
 	var hr := RandomNumberGenerator.new()
 	hr.seed = int(Game.world_seed) + 9393 + world.world_id * 11
+	var homes_by_biome: Dictionary = {}
 	for hs2 in world.houses:
 		if not hs2.has("biome"):
 			continue
-		if String(hs2["kind"]) == "hut" and hr.randf() < 0.5:
-			continue
-		_add_npc("villager", world.find_open(Vector2i(int(hs2["x"]) + 2, int(hs2["y"]) + 5)))
-	# Penduduk di desa-desa kecil World 1 dan World 2.
-	for b in range(5, 15):
-		if not world.has_biome(b):
-			continue
-		for j in 2:
-			_add_npc("villager", world.random_pos_in_biome(b, world.spawn_point(), 900.0))
+		var home_biome: int = int(hs2["biome"])
+		if not homes_by_biome.has(home_biome):
+			homes_by_biome[home_biome] = []
+		homes_by_biome[home_biome].append(hs2)
 
+	# Catat posisi tokoh khusus lebih dulu agar target tiap biome tidak berlebih.
+	var occupied_cells := {}
+	var current_by_biome := {}
+	for n in entities.get_children():
+		if n.get_script() != NpcScript:
+			continue
+		var nc: Vector2i = world.cell_of(n.position)
+		if world.in_bounds(nc):
+			occupied_cells[world.idx(nc.x, nc.y)] = true
+		var nb: int = int(n.region)
+		current_by_biome[nb] = int(current_by_biome.get(nb, 0)) + 1
+
+	for biome_key in resident_targets.keys():
+		var resident_biome: int = int(biome_key)
+		if not world.has_biome(resident_biome):
+			continue
+		var target_count: int = int(resident_targets[resident_biome])
+		var remaining: int = maxi(0, target_count - int(current_by_biome.get(resident_biome, 0)))
+		if remaining <= 0:
+			continue
+
+		# Isi rumah dan distrik permukiman lebih dulu.
+		var homes: Array = homes_by_biome.get(resident_biome, []).duplicate()
+		homes.shuffle()
+		for hs3 in homes:
+			if remaining <= 0:
+				break
+			var home_pos: Vector2 = world.find_open(Vector2i(int(hs3["x"]) + 2, int(hs3["y"]) + 5))
+			var home_cell: Vector2i = world.cell_of(home_pos)
+			var home_key: int = world.idx(home_cell.x, home_cell.y)
+			if world.biome_at(home_pos) != resident_biome or occupied_cells.has(home_key):
+				continue
+			_add_npc("villager", home_pos)
+			occupied_cells[home_key] = true
+			remaining -= 1
+
+		# Sisa penduduk disebar merata di seluruh sel terbuka biome, bukan ditumpuk di pusat.
+		var open_cells: Array = world.open_by_biome[resident_biome].duplicate()
+		open_cells.shuffle()
+		for open_cell in open_cells:
+			if remaining <= 0:
+				break
+			var resident_pos: Vector2 = world.cell_center(open_cell)
+			var resident_key: int = world.idx(int(open_cell.x), int(open_cell.y))
+			if occupied_cells.has(resident_key):
+				continue
+			_add_npc("villager", resident_pos)
+			occupied_cells[resident_key] = true
+			remaining -= 1
 
 # Jalan kecil dari jalan utama ke gerbang gua, prasasti, dan tugu jurnal (sebelum dunia di-bake).
 func _carve_trails() -> void:

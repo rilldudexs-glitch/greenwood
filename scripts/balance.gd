@@ -88,30 +88,30 @@ const ZONE_RESPAWN := 45.0                 # detik; monster zona hidup lagi jauh
 const ZONE_ELITE := ["ogre", "red_ogre", "golem", "bear"]
 const ZONES := [
     # --- Hutan (Lv 1-100): dari tepi desa makin jauh ke barat makin tinggi
-    {"name": "Padang Slime", "biome": 1, "off": Vector2i(-30, 38), "lv": [1, 5], "mobs": {"slime": 9, "bee": 5}},
-    {"name": "Hutan Goblin Muda", "biome": 1, "off": Vector2i(10, -44), "lv": [6, 11], "mobs": {"goblin": 9, "slime": 3, "spider": 3}},
-    {"name": "Lereng Serigala", "biome": 1, "off": Vector2i(34, 22), "lv": [12, 18], "mobs": {"wolf": 8, "kobold": 5, "bee": 2}},
-    {"name": "Rawa Laba-laba", "biome": 1, "off": Vector2i(-36, -30), "lv": [19, 30], "mobs": {"spider": 8, "goblin": 4, "kobold": 3}},
-    {"name": "Gua Kelelawar", "biome": 1, "off": Vector2i(-44, 22), "lv": [31, 46], "mobs": {"bat": 7, "wolf": 4, "goblin": 4}},
-    {"name": "Hutan Beruang", "biome": 1, "off": Vector2i(-54, -24), "lv": [47, 66], "mobs": {"wolf": 5, "spider": 4, "bear": 2, "ogre": 1}},
-    {"name": "Rimba Ogre", "biome": 1, "off": Vector2i(-64, 22), "lv": [71, 86], "mobs": {"goblin": 5, "bat": 4, "ogre": 3, "bear": 1}},
-    {"name": "Gerbang Ent", "biome": 1, "off": Vector2i(-120, -70), "lv": [87, 100], "mobs": {"wolf": 4, "fiend": 4, "ogre": 3, "bear": 2}},
+    {"name": "Padang Slime", "biome": 1, "off": Vector2i(-70, 70), "lv": [1, 5], "mobs": {"slime": 9, "bee": 5}},
+    {"name": "Hutan Goblin Muda", "biome": 1, "off": Vector2i(-90, -90), "lv": [6, 11], "mobs": {"goblin": 9, "slime": 3, "spider": 3}},
+    {"name": "Lereng Serigala", "biome": 1, "off": Vector2i(110, 20), "lv": [12, 18], "mobs": {"wolf": 8, "kobold": 5, "bee": 2}},
+    {"name": "Rawa Laba-laba", "biome": 1, "off": Vector2i(-130, -45), "lv": [19, 30], "mobs": {"spider": 8, "goblin": 4, "kobold": 3}},
+    {"name": "Gua Kelelawar", "biome": 1, "off": Vector2i(-130, 160), "lv": [31, 46], "mobs": {"bat": 7, "wolf": 4, "goblin": 4}},
+    {"name": "Hutan Beruang", "biome": 1, "off": Vector2i(180, -140), "lv": [47, 66], "mobs": {"wolf": 5, "spider": 4, "bear": 2, "ogre": 1}},
+    {"name": "Rimba Ogre", "biome": 1, "off": Vector2i(100, 170), "lv": [71, 86], "mobs": {"goblin": 5, "bat": 4, "ogre": 3, "bear": 1}},
+    {"name": "Gerbang Ent", "biome": 1, "off": Vector2i(-300, -220), "lv": [87, 100], "mobs": {"wolf": 4, "fiend": 4, "ogre": 3, "bear": 2}},
     # --- Gurun (Lv 100-190)
-    {"name": "Oasis Ular", "biome": 2, "off": Vector2i(-106, 12), "lv": [100, 114], "mobs": {"snake": 6, "spider": 4, "kobold": 4}},
-    {"name": "Reruntuhan Mumi", "biome": 2, "off": Vector2i(-121, 34), "lv": [115, 132], "mobs": {"mummy": 7, "centipede": 4, "bat": 3}},
-    {"name": "Lembah Kelabang", "biome": 2, "off": Vector2i(-144, 12), "lv": [133, 152], "mobs": {"centipede": 7, "wisp": 3, "goblin": 4}},
-    {"name": "Kuburan Firaun", "biome": 2, "off": Vector2i(-164, 40), "lv": [153, 171], "mobs": {"mummy": 6, "centipede": 4, "wisp": 3, "golem": 1}},
-    {"name": "Badai Pasir", "biome": 2, "off": Vector2i(-184, 22), "lv": [172, 190], "mobs": {"mummy": 5, "fiend": 4, "ogre": 2, "red_ogre": 1}},
+    {"name": "Oasis Ular", "biome": 2, "off": Vector2i(-212, 48), "lv": [100, 114], "mobs": {"snake": 6, "spider": 4, "kobold": 4}},
+    {"name": "Reruntuhan Mumi", "biome": 2, "off": Vector2i(-242, 136), "lv": [115, 132], "mobs": {"mummy": 7, "centipede": 4, "bat": 3}},
+    {"name": "Lembah Kelabang", "biome": 2, "off": Vector2i(-288, 48), "lv": [133, 152], "mobs": {"centipede": 7, "wisp": 3, "goblin": 4}},
+    {"name": "Kuburan Firaun", "biome": 2, "off": Vector2i(-328, 160), "lv": [153, 171], "mobs": {"mummy": 6, "centipede": 4, "wisp": 3, "golem": 1}},
+    {"name": "Badai Pasir", "biome": 2, "off": Vector2i(-368, 88), "lv": [172, 190], "mobs": {"mummy": 5, "fiend": 4, "ogre": 2, "red_ogre": 1}},
     # --- Salju (Lv 190-270)
-    {"name": "Padang Salju", "biome": 3, "off": Vector2i(-6, -92), "lv": [190, 209], "mobs": {"wolf": 6, "slime": 4, "goblin": 4}},
-    {"name": "Hutan Beku", "biome": 3, "off": Vector2i(39, -100), "lv": [210, 229], "mobs": {"wolf": 5, "spider": 4, "bat": 3, "bear": 2}},
-    {"name": "Gua Es", "biome": 3, "off": Vector2i(-41, -106), "lv": [230, 249], "mobs": {"wisp": 4, "bat": 4, "golem": 2, "bear": 2}},
-    {"name": "Puncak Badai", "biome": 3, "off": Vector2i(-81, -98), "lv": [250, 270], "mobs": {"wolf": 4, "fiend": 3, "bear": 3, "golem": 2}},
+    {"name": "Padang Salju", "biome": 3, "off": Vector2i(-12, -368), "lv": [190, 209], "mobs": {"wolf": 6, "slime": 4, "goblin": 4}},
+    {"name": "Hutan Beku", "biome": 3, "off": Vector2i(78, -400), "lv": [210, 229], "mobs": {"wolf": 5, "spider": 4, "bat": 3, "bear": 2}},
+    {"name": "Gua Es", "biome": 3, "off": Vector2i(-82, -424), "lv": [230, 249], "mobs": {"wisp": 4, "bat": 4, "golem": 2, "bear": 2}},
+    {"name": "Puncak Badai", "biome": 3, "off": Vector2i(-162, -392), "lv": [250, 270], "mobs": {"wolf": 4, "fiend": 3, "bear": 3, "golem": 2}},
     # --- Gunung Api (Lv 270-350)
-    {"name": "Kaki Gunung Api", "biome": 4, "off": Vector2i(44, 108), "lv": [270, 289], "mobs": {"fiend": 5, "kobold": 4, "wisp": 3, "slime": 4}},
-    {"name": "Lembah Lava", "biome": 4, "off": Vector2i(6, 110), "lv": [290, 309], "mobs": {"fiend": 5, "centipede": 4, "bat": 3, "red_ogre": 1}},
-    {"name": "Kawah Merah", "biome": 4, "off": Vector2i(-41, 116), "lv": [310, 329], "mobs": {"fiend": 4, "centipede": 4, "red_ogre": 2, "golem": 2}},
-    {"name": "Jantung Magma", "biome": 4, "off": Vector2i(-86, 116), "lv": [330, 350], "mobs": {"fiend": 4, "ogre": 2, "golem": 2, "red_ogre": 3}},
+    {"name": "Kaki Gunung Api", "biome": 4, "off": Vector2i(88, 432), "lv": [270, 289], "mobs": {"fiend": 5, "kobold": 4, "wisp": 3, "slime": 4}},
+    {"name": "Lembah Lava", "biome": 4, "off": Vector2i(12, 440), "lv": [290, 309], "mobs": {"fiend": 5, "centipede": 4, "bat": 3, "red_ogre": 1}},
+    {"name": "Kawah Merah", "biome": 4, "off": Vector2i(-82, 464), "lv": [310, 329], "mobs": {"fiend": 4, "centipede": 4, "red_ogre": 2, "golem": 2}},
+    {"name": "Jantung Magma", "biome": 4, "off": Vector2i(-172, 464), "lv": [330, 350], "mobs": {"fiend": 4, "ogre": 2, "golem": 2, "red_ogre": 3}},
     # --- Biome ekspansi World 1 (5-10) & World 2 (11-14): 2 zona per biome. Zona yang biome-nya tidak ada di dunia aktif dilewati main.gd.
     # --- Shadow Reach (Lv 350-430)
     {"name": "Shadow Reach: Tepi", "biome": 5, "off": Vector2i(-95, -30), "lv": [350, 390], "mobs": {"umbral_slime": 4, "gloomfang_wolf": 3, "shade_stalker": 3, "dusk_bat": 2}},
@@ -123,8 +123,8 @@ const ZONES := [
     {"name": "Abyssal Land: Tepi", "biome": 7, "off": Vector2i(74, -68), "lv": [500, 535], "mobs": {"abyss_eel": 4, "deep_maw": 3, "trench_horror": 3, "blackfin_stalker": 2}},
     {"name": "Abyssal Land: Pedalaman", "biome": 7, "off": Vector2i(132, -41), "lv": [536, 570], "mobs": {"trench_horror": 3, "blackfin_stalker": 3, "void_jelly": 3, "drowned_mummy": 3}},
     # --- Enchanted Forest (Lv 570-650)
-    {"name": "Enchanted Forest: Tepi", "biome": 8, "off": Vector2i(124, 37), "lv": [570, 610], "mobs": {"thorn_sprite": 4, "mossback_bear": 3, "elder_treantling": 3, "briar_goblin": 2}},
-    {"name": "Enchanted Forest: Pedalaman", "biome": 8, "off": Vector2i(149, 87), "lv": [611, 650], "mobs": {"elder_treantling": 3, "briar_goblin": 3, "bloom_wisp": 3, "rootbound_ogre": 3}},
+    {"name": "Enchanted Forest: Tepi", "biome": 8, "off": Vector2i(248, 148), "lv": [570, 610], "mobs": {"thorn_sprite": 4, "mossback_bear": 3, "elder_treantling": 3, "briar_goblin": 2}},
+    {"name": "Enchanted Forest: Pedalaman", "biome": 8, "off": Vector2i(298, 348), "lv": [611, 650], "mobs": {"elder_treantling": 3, "briar_goblin": 3, "bloom_wisp": 3, "rootbound_ogre": 3}},
     # --- Sakura Valley (Lv 650-710)
     {"name": "Sakura Valley: Tepi", "biome": 9, "off": Vector2i(22, 98), "lv": [650, 680], "mobs": {"petal_fox": 4, "sakura_moth": 3, "crimson_koi": 3, "blossom_spider": 2}},
     {"name": "Sakura Valley: Pedalaman", "biome": 9, "off": Vector2i(-22, 100), "lv": [681, 710], "mobs": {"crimson_koi": 3, "blossom_spider": 3, "pink_warden": 3, "fallen_ronin": 3}},

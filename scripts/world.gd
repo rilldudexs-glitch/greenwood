@@ -1,5 +1,5 @@
 extends Node2D
-# Dunia terbuka 512x256 tile. Ada dua dunia terpisah (Game.world_id()):
+# Dunia terbuka 1024x1024 tile. World 1 punya kerajaan pusat, hutan luas, padang rumput, dan frontier biome.
 #   World 1 = desa + hutan/gurun/salju/gunung api + biome 5-10 (Shadow .. Mushroom)
 #   World 2 = desa pos (hub) + biome 11-14 (Ethergrooves .. Verdan)
 # Semua wilayah terhubung oleh jalan tanah berkelok dan dirender dengan chunk streaming.
@@ -9,14 +9,14 @@ const Chunk = preload("res://scripts/chunk.gd")
 
 const CastleDeco = preload("res://scripts/castle_deco.gd")
 const TILE := 32
-const W := 512
-const H := 256
+var W := 1024
+var H := 1024
 const CH := 16
 const CHUNK_PX := CH * TILE            # 512 px
 const BAKE_PER_FRAME := 2              # chunk yang digambar per frame saat loading
-const CENTER := Vector2i(256, 128)
+var CENTER := Vector2i(512, 512)
 const OLD_C := Vector2i(64, 48)        # pusat koordinat desain desa lama
-const VO := Vector2i(192, 80)           # = CENTER - OLD_C
+var VO := Vector2i(448, 464)            # = CENTER - OLD_C
 # Pengaturan streaming chunk: hanya chunk di sekitar pemain yang ada di memori
 const STREAM_LOAD := 1                 # bake chunk dalam jarak ini (satuan chunk)
 const STREAM_KEEP := 2                 # buang chunk yang lebih jauh dari ini
@@ -30,10 +30,10 @@ enum K { GROUND, DIRT, PLAZA, WATER, TREE, BUSH, ROCK, HOUSE, STUMP, CLIFF }
 
 # Sarang bos World 1 (koordinat absolut; digeser dari peta lama 256x192 ke pusat baru)
 const LAIRS_W1 := [
-    {"biome": 1, "style": "ent", "cell": Vector2i(100, 32), "name": "Ent Kuno"},
-    {"biome": 2, "style": "scorpion", "cell": Vector2i(60, 160), "name": "Ratu Kalajengking"},
-    {"biome": 3, "style": "yeti", "cell": Vector2i(330, 24), "name": "Yeti Perkasa"},
-    {"biome": 4, "style": "dragon", "cell": Vector2i(120, 244), "name": "Naga Api"},
+    {"biome": 1, "style": "ent", "cell": Vector2i(200, 128), "name": "Ent Kuno"},
+    {"biome": 2, "style": "scorpion", "cell": Vector2i(120, 640), "name": "Ratu Kalajengking"},
+    {"biome": 3, "style": "yeti", "cell": Vector2i(660, 96), "name": "Yeti Perkasa"},
+    {"biome": 4, "style": "dragon", "cell": Vector2i(240, 976), "name": "Naga Api"},
 ]
 # Biome yang ada di tiap dunia (indeks = id dunia)
 const WORLD_BIOMES := [
@@ -45,25 +45,25 @@ const WORLD_BIOMES := [
     [0, 9],
     [0, 10],
 ]
-const PORTAL_W1 := Vector2i(356, 68)    # portal ke World 2 (CENTER + (100, -60))
-const PORTAL_W2 := Vector2i(256, 114)   # portal kembali ke World 1, di utara desa pos
+const PORTAL_W1 := Vector2i(712, 272)   # portal ke World 2, di jalur hutan timur laut
+const PORTAL_W2 := Vector2i(256, 114)   # portal kembali ke World 1, di utara desa pos (World 2 tetap memakai ukuran lama)
 # Portal di dunia utama: ke World 2 dan ke dunia biome tersendiri (Shadow, Undefined, Abyssal, Sakura, Mushroom)
 const PORTALS_MAIN := [
-    {"cell": Vector2i(356, 68), "to": 1, "label": "WORLD 2 • LV 200+", "lv": 200},
-    {"cell": Vector2i(25, 22), "to": 2, "label": "SHADOW REACH • LV 330+", "lv": 330},
-    {"cell": Vector2i(430, 30), "to": 3, "label": "UNDEFINED LAND • LV 420+", "lv": 420},
-    {"cell": Vector2i(480, 80), "to": 4, "label": "ABYSSAL LAND • LV 490+", "lv": 490},
-    {"cell": Vector2i(420, 110), "to": 5, "label": "SAKURA VALLEY • LV 640+", "lv": 640},
-    {"cell": Vector2i(30, 62), "to": 6, "label": "MUSHROOM KINGDOM • LV 700+", "lv": 700},
+    {"cell": Vector2i(712, 272), "to": 1, "label": "WORLD 2 • LV 200+", "lv": 200},
+    {"cell": Vector2i(50, 88), "to": 2, "label": "SHADOW REACH • LV 330+", "lv": 330},
+    {"cell": Vector2i(860, 120), "to": 3, "label": "UNDEFINED LAND • LV 420+", "lv": 420},
+    {"cell": Vector2i(960, 320), "to": 4, "label": "ABYSSAL LAND • LV 490+", "lv": 490},
+    {"cell": Vector2i(840, 440), "to": 5, "label": "SAKURA VALLEY • LV 640+", "lv": 640},
+    {"cell": Vector2i(60, 248), "to": 6, "label": "MUSHROOM KINGDOM • LV 700+", "lv": 700},
 ]
-# Wilayah World 1 (petak tile). Di luar semuanya = Hutan Greenwood. Gurun di barat, salju di atas, gunung api memanjang di bawah.
+# Wilayah World 1 memakai koordinat desain lama yang dipetakan 2x horizontal dan 4x vertikal ke peta 1024x1024. Sisa wilayah = Hutan Greenwood.
 const REG_SNOW := [Vector2(123, 0), Vector2(393, 0), Vector2(393, 57), Vector2(132, 48), Vector2(122, 42)]
 const REG_DESERT := [Vector2(0, 72), Vector2(75, 70), Vector2(97, 121), Vector2(170, 123), Vector2(172, 173), Vector2(187, 213), Vector2(167, 200), Vector2(117, 193), Vector2(72, 227), Vector2(0, 233)]
 const REG_VOLCANO := [Vector2(57, 245), Vector2(103, 237), Vector2(227, 238), Vector2(233, 217), Vector2(333, 217), Vector2(333, 256), Vector2(57, 256)]
 const REG_ENCHANT := [Vector2(345, 158), Vector2(447, 130), Vector2(512, 128), Vector2(512, 256), Vector2(345, 256)]
 const PORTAL_ART := {2: "shadow", 3: "undefined", 4: "abyssal", 5: "sakura", 6: "mushroom"}   # World ke-N -> tema aset portal (assets/portals)
-const TOWN_RX := 36.0
-const TOWN_RY := 32.0
+const TOWN_RX := 102.0
+const TOWN_RY := 87.0
 
 var world_id := 0
 var LAIRS: Array = []
@@ -87,6 +87,7 @@ var hill := PackedByteArray()   # 1 = dataran tinggi (hanya hiasan, tetap bisa d
 var hits := {}           # idx -> sisa pukulan
 var regrow := {}         # idx -> {"t": detik, "to": K}
 var houses: Array = []
+var house_soft_cells := PackedByteArray() # bagian visual rumah yang boleh dilewati; baris alas tetap solid
 var cbodies := {}        # Vector2i chunk -> StaticBody2D (tabrakan per chunk, digabung jadi kotak besar)
 var slots := {}          # Vector2i chunk -> {"vp", "spr", "drawer", "free_in"} (hasil bake)
 var _bake_queue: Array = []
@@ -105,6 +106,7 @@ var open_by_biome: Array = []
 var sd := 0
 var _acc := 0.0
 var _noise_tree := FastNoiseLite.new()
+var _noise_meadow := FastNoiseLite.new()
 var _trail_dirty := {}            # chunk yang tabrakannya perlu dibangun ulang setelah jalan kecil digali
 var trunk_pts: Array = []        # titik-titik jalan utama (untuk menyambung gubuk)
 var safe_zones: Array = []       # Rect2i sel: area gubuk/perumahan (monster tidak muncul di sini)
@@ -115,6 +117,7 @@ var castle_decals: Array = []    # dekorasi kastil rata di tanah (alun-alun, ubi
 var _deco_tex := {}
 var plaza_cells := {}            # idx sel alun-alun yang tertutup benda (tetap digambar sebagai ubin alun-alun)
 var _allow_plaza := false
+var _allow_road_deco := false
 var castle_by_biome: Array = []  # per biome: sprite kastil (assets/castles/<biome>.png) atau null
 var _stream_t := 0.0
 var _stream_ck := Vector2i(-99, -99)
@@ -124,6 +127,12 @@ var _player_ref = null
 func _ready() -> void:
     add_to_group("world")
     world_id = clampi(Game.world_id(), 0, WORLD_BIOMES.size() - 1)
+    # Hanya World 1 yang diperluas; world lain tetap memakai ukuran dan koordinat lama.
+    if world_id != 0:
+        W = 512
+        H = 256
+        CENTER = Vector2i(256, 128)
+        VO = Vector2i(192, 80)
     sd = (int(Game.world_seed) + world_id * 7919) & 0x7fffffff
     LAIRS = LAIRS_W1.duplicate() if world_id == 0 else []
     open_by_biome.resize(IDS.size())
@@ -132,7 +141,10 @@ func _ready() -> void:
     _load_textures()
     _noise_tree.seed = sd + 13
     _noise_tree.frequency = 0.09
+    _noise_meadow.seed = sd + 19
+    _noise_meadow.frequency = 0.014
     _generate()
+    _build_house_soft_mask()
     _build_collision()
     _compute_reachable()
     _queue_bake()
@@ -140,13 +152,13 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ util
 # Koordinat peta lama (128x96) -> peta baru. vil = bagian desa (geser saja), far = daerah luar (diskala 1.5x)
-static func vil(c: Vector2i) -> Vector2i:
+func vil(c: Vector2i) -> Vector2i:
     return c + VO
 
 
-static func far(c: Vector2i) -> Vector2i:
+func far(c: Vector2i) -> Vector2i:
     var d: Vector2 = Vector2(c - OLD_C) * 1.5
-    return CENTER + Vector2i(roundi(d.x), roundi(d.y))
+    return CENTER + Vector2i(roundi(d.x * 2.0), roundi(d.y * 4.0))
 
 
 func _h(x: int, y: int, s: int) -> int:
@@ -181,12 +193,36 @@ func is_solid_cell(c: Vector2i) -> bool:
     return is_solid_kind(get_kind(c))
 
 
+# Mask hanya untuk fisika: atap/area visual rumah bisa dilewati, alas bangunan tetap menahan pemain.
+func _build_house_soft_mask() -> void:
+    house_soft_cells = PackedByteArray()
+    house_soft_cells.resize(W * H)
+    for hs in houses:
+        var x0: int = int(hs["x"])
+        var y0: int = int(hs["y"])
+        var ww: int = int(hs["w"])
+        var hh: int = int(hs["h"])
+        for yy in range(y0, y0 + maxi(hh - 1, 0)):
+            for xx in range(x0, x0 + ww):
+                if in_bounds(Vector2i(xx, yy)):
+                    house_soft_cells[idx(xx, yy)] = 1
+
+
+func _collision_solid_cell(c: Vector2i) -> bool:
+    if not in_bounds(c):
+        return true
+    var i: int = idx(c.x, c.y)
+    if kind[i] == K.HOUSE and house_soft_cells.size() == W * H and house_soft_cells[i] == 1:
+        return false
+    return is_solid_kind(kind[i])
+
+
 func is_solid_at(pos: Vector2) -> bool:
     if has_meta("dungeon_node"):                       # di dalam dungeon: dinding gua (proyektil berhenti di dinding)
         var dg = get_meta("dungeon_node")
         if is_instance_valid(dg) and dg.contains(pos):
             return dg.is_wall_at(pos)
-    return is_solid_cell(cell_of(pos))
+    return _collision_solid_cell(cell_of(pos))
 
 
 func cell_center(c: Vector2i) -> Vector2:
@@ -230,7 +266,7 @@ func portal_pos() -> Vector2:
 func _anchor_points() -> Array:
     var out: Array = []
     if world_id == 0:
-        return [Vector2i(258, 30), Vector2i(80, 150), Vector2i(195, 236), Vector2i(420, 190)]
+        return [Vector2i(512, 100), Vector2i(160, 600), Vector2i(480, 980), Vector2i(900, 720)]
     var n: int = 5 if world_id == 1 else 4
     var r: float = 100.0 if world_id == 1 else 70.0
     for k in n:
@@ -366,8 +402,8 @@ func _generate() -> void:
                 b = 11 + sector2
             else:
                 # World 1: petak wilayah (garis batas digoyang noise supaya tidak kaku). Sisanya Hutan Greenwood.
-                var wx: float = float(x) + wob.get_noise_2d(x, y) * 4.0
-                var wy: float = float(y) + wob2.get_noise_2d(x, y) * 4.0
+                var wx: float = 256.0 + (float(x) - float(CENTER.x)) * 0.5 + wob.get_noise_2d(x, y) * 2.0
+                var wy: float = 128.0 + (float(y) - float(CENTER.y)) * 0.25 + wob2.get_noise_2d(x, y) * 1.0
                 if _in_poly(wx, wy, REG_SNOW):
                     b = 3
                 elif _in_poly(wx, wy, REG_DESERT):
@@ -412,6 +448,7 @@ func _generate() -> void:
             var r1: float = float(hv % 1000) / 1000.0
             var r2: float = float((hv / 1000) % 1000) / 1000.0
             var nv: float = _noise_tree.get_noise_2d(x, y)
+            var meadow_v: float = _noise_meadow.get_noise_2d(x, y) if b == 1 else 0.0
             var p_tree := 0.0
             var p_bush := 0.0
             var p_rock := 0.0
@@ -420,9 +457,19 @@ func _generate() -> void:
                     p_tree = 0.012
                     p_bush = 0.03
                 1:
-                    p_tree = 0.6 if nv > 0.05 else 0.05
-                    p_bush = 0.07
-                    p_rock = 0.02
+                    # Hutan punya kantong padang rumput luas, hutan rapat, dan zona peralihan.
+                    if meadow_v > 0.16:
+                        p_tree = 0.025
+                        p_bush = 0.035
+                        p_rock = 0.012
+                    elif meadow_v < -0.16:
+                        p_tree = 0.52 if nv > -0.15 else 0.17
+                        p_bush = 0.06
+                        p_rock = 0.02
+                    else:
+                        p_tree = 0.36 if nv > 0.0 else 0.09
+                        p_bush = 0.075
+                        p_rock = 0.02
                 2:
                     p_tree = 0.05 if nv > 0.2 else 0.012
                     p_bush = 0.05
@@ -477,8 +524,8 @@ func _generate() -> void:
             ai += 1
     # jalan melintang di depan rumah desa
     if world_id == 0:           # kota: bersihkan tumbuhan di dalam, lalu jalan melintang kedua + penghubung
-        for y in range(CENTER.y - 32, CENTER.y + 33):
-            for x in range(CENTER.x - 36, CENTER.x + 37):
+        for y in range(CENTER.y - int(TOWN_RY) - 1, CENTER.y + int(TOWN_RY) + 2):
+            for x in range(CENTER.x - int(TOWN_RX) - 1, CENTER.x + int(TOWN_RX) + 2):
                 var ddx: float = float(x - CENTER.x) / TOWN_RX
                 var ddy: float = float(y - CENTER.y) / TOWN_RY
                 if ddx * ddx + ddy * ddy < 1.0 and in_bounds(Vector2i(x, y)):
@@ -486,7 +533,7 @@ func _generate() -> void:
                     if tk == K.TREE or tk == K.BUSH or tk == K.ROCK or tk == K.STUMP:
                         kind[idx(x, y)] = K.GROUND
                         ore.erase(idx(x, y))
-        for x in range(28 + VO.x, 100 + VO.x):
+        for x in range(CENTER.x - 54, CENTER.x + 55):
             _road(x, 66 + VO.y)
             _road(x, 67 + VO.y)
         for gx2 in [50, 56, 70, 76]:
@@ -512,8 +559,13 @@ func _generate() -> void:
                 kind[idx(x0 + xx, y0 + yy)] = K.HOUSE
         var hspr: String = ""
         if world_id == 0:
-            var hn: int = int(TOWN_SPR[pl[2]]) if TOWN_SPR.has(pl[2]) else int(TOWN_HOUSE_POOL[(houses.size() * 7 + int(pl[3])) % TOWN_HOUSE_POOL.size()])
-            hspr = "res://assets/town/house_%02d.png" % hn
+            # Sebagian rumah di jalan kota memakai siluet rumah samping dari atlas baru;
+            # rumah lain tetap memakai sprite lama agar kota tidak terlihat seragam.
+            if houses.size() == 2 or houses.size() == 14:
+                hspr = "res://assets/houses/b1_blue.png" if houses.size() == 2 else "res://assets/houses/b1_red.png"
+            else:
+                var hn: int = int(TOWN_SPR[pl[2]]) if TOWN_SPR.has(pl[2]) else int(TOWN_HOUSE_POOL[(houses.size() * 7 + int(pl[3])) % TOWN_HOUSE_POOL.size()])
+                hspr = "res://assets/town/house_%02d.png" % hn
         houses.append({"x": x0, "y": y0, "w": 4, "h": 3, "kind": pl[2], "variant": pl[3], "spr": hspr})
         var north: bool = y0 < CENTER.y
         var yy2: int = y0 + 3
@@ -524,6 +576,231 @@ func _generate() -> void:
             _road(x0 + 1, yy2)
             _road(x0 + 2, yy2)
             yy2 += 1
+    if world_id == 0:
+        _place_town_houses(rng)
+
+
+# Perluasan ibu kota: target 650 rumah termasuk plot inti.
+# Lot 4x3 tile disusun dalam blok padat dengan gang lokal yang saling terhubung.
+func _place_town_houses(rng: RandomNumberGenerator) -> void:
+    # Kota dibangun dari jaringan jalan terlebih dahulu, baru lot rumah ditempatkan.
+    var target: int = 650
+    var x_min: int = CENTER.x - int(TOWN_RX) + 5
+    var x_max: int = CENTER.x + int(TOWN_RX) - 5
+    var y_min: int = CENTER.y - int(TOWN_RY) + 5
+    var y_max: int = CENTER.y + int(TOWN_RY) - 5
+
+    # Boulevard kerajaan utara-selatan dan jalan utama timur-barat.
+    for y in range(CENTER.y - int(TOWN_RY) - 3, CENTER.y + int(TOWN_RY) + 4):
+        for x in range(CENTER.x - 2, CENTER.x + 2):
+            _road(x, y)
+    for x in range(CENTER.x - int(TOWN_RX) - 3, CENTER.x + int(TOWN_RX) + 4):
+        for y in range(CENTER.y - 2, CENTER.y + 2):
+            _road(x, y)
+
+    # Jalan distrik lebar dua tile; membentuk blok yang saling terhubung.
+    for sx in range(x_min + 15, x_max - 2, 60):
+        for y in range(y_min - 2, y_max + 2):
+            _road(sx, y)
+            _road(sx + 1, y)
+    for sy in range(y_min + 12, y_max - 2, 40):
+        for x in range(x_min - 2, x_max + 2):
+            _road(x, sy)
+            _road(x, sy + 1)
+
+    # Kumpulkan lot 4x3 tile dengan gang satu tile di sela-selanya.
+    # Urutan deterministik diacak berdasarkan koordinat agar rumah tersebar merata,
+    # bukan memenuhi satu sisi kota lebih dahulu.
+    var lots: Array[Vector2i] = []
+    for y0 in range(y_min, y_max - 3, 4):
+        for x0 in range(x_min, x_max - 4, 5):
+            # Pusat kerajaan disisakan untuk kastil, gereja, alun-alun, dan jalan prosesi.
+            if absi(x0 + 2 - CENTER.x) < 20 and absi(y0 + 1 - CENTER.y) < 30:
+                continue
+            var fits: bool = true
+            for yy in range(y0, y0 + 3):
+                for xx in range(x0, x0 + 4):
+                    if not in_bounds(Vector2i(xx, yy)):
+                        fits = false
+                        break
+                    var ex: float = float(xx - CENTER.x) / (TOWN_RX - 2.0)
+                    var ey: float = float(yy - CENTER.y) / (TOWN_RY - 2.0)
+                    if ex * ex + ey * ey > 0.86 or biome[idx(xx, yy)] != 0 or kind[idx(xx, yy)] != K.GROUND:
+                        fits = false
+                        break
+                if not fits:
+                    break
+            if fits:
+                lots.append(Vector2i(x0, y0))
+    lots.sort_custom(func(a: Vector2i, b: Vector2i): return _h(a.x, a.y, 91) < _h(b.x, b.y, 91))
+
+    for lot in lots:
+        if houses.size() >= target:
+            break
+        var x0: int = lot.x
+        var y0: int = lot.y
+        var fits: bool = true
+        for yy in range(y0, y0 + 3):
+            for xx in range(x0, x0 + 4):
+                if kind[idx(xx, yy)] != K.GROUND:
+                    fits = false
+                    break
+            if not fits:
+                break
+        if not fits:
+            continue
+
+        var variant_seed: int = _h(x0, y0, 37)
+        var house_no: int = int(TOWN_HOUSE_POOL[(houses.size() * 7 + variant_seed) % TOWN_HOUSE_POOL.size()])
+        var sprite_path: String = "res://assets/town/house_%02d.png" % house_no
+        var ax: int = absi(x0 - CENTER.x)
+        var ay: int = absi(y0 - CENTER.y)
+        var district: String = "residential"
+        if ax < 34 and ay < 38:
+            district = "market"
+        elif y0 > CENTER.y + 22:
+            district = "outer"
+        elif x0 < CENTER.x - 30:
+            district = "craft_west"
+        elif x0 > CENTER.x + 30:
+            district = "craft_east"
+
+        for yy in range(y0, y0 + 3):
+            for xx in range(x0, x0 + 4):
+                kind[idx(xx, yy)] = K.HOUSE
+        houses.append({
+            "x": x0, "y": y0, "w": 4, "h": 3,
+            "kind": "house", "variant": variant_seed % 5,
+            "spr": sprite_path, "district": district
+        })
+
+        # Gang depan dan samping setiap rumah menyatu menjadi jaringan lokal.
+        for yy in range(y0, y0 + 3):
+            _road(x0 + 4, yy)
+        for xx in range(x0, x0 + 5):
+            _road(xx, y0 + 3)
+
+    # Pass kedua mengisi celah lot yang tersisa dengan grid lebih rapat.
+    # Jalan yang sudah ada tetap dipertahankan; sel yang bukan tanah kosong tidak akan ditimpa.
+    for y0 in range(y_min, y_max - 3, 3):
+        if houses.size() >= target:
+            break
+        for x0 in range(x_min, x_max - 4, 4):
+            if houses.size() >= target:
+                break
+            if absi(x0 + 2 - CENTER.x) < 20 and absi(y0 + 1 - CENTER.y) < 30:
+                continue
+            var fits_dense := true
+            for yy in range(y0, y0 + 3):
+                for xx in range(x0, x0 + 4):
+                    if not in_bounds(Vector2i(xx, yy)) or biome[idx(xx, yy)] != 0 or kind[idx(xx, yy)] != K.GROUND:
+                        fits_dense = false
+                        break
+                if not fits_dense:
+                    break
+            if not fits_dense:
+                continue
+            var variant_seed_dense: int = _h(x0, y0, 137)
+            var house_no_dense: int = int(TOWN_HOUSE_POOL[(houses.size() * 11 + variant_seed_dense) % TOWN_HOUSE_POOL.size()])
+            var ax_dense: int = absi(x0 - CENTER.x)
+            var ay_dense: int = absi(y0 - CENTER.y)
+            var district_dense: String = "residential"
+            if ax_dense < 34 and ay_dense < 38:
+                district_dense = "market"
+            elif y0 > CENTER.y + 22:
+                district_dense = "outer"
+            elif x0 < CENTER.x - 30:
+                district_dense = "craft_west"
+            elif x0 > CENTER.x + 30:
+                district_dense = "craft_east"
+            for yy in range(y0, y0 + 3):
+                for xx in range(x0, x0 + 4):
+                    kind[idx(xx, yy)] = K.HOUSE
+            houses.append({
+                "x": x0, "y": y0, "w": 4, "h": 3,
+                "kind": "house", "variant": variant_seed_dense % 5,
+                "spr": "res://assets/town/house_%02d.png" % house_no_dense,
+                "district": district_dense
+            })
+            for yy in range(y0, y0 + 3):
+                _road(x0 + 4, yy)
+            for xx in range(x0, x0 + 5):
+                _road(xx, y0 + 3)
+
+    # Pass ketiga mencari lot pada setiap tile yang masih kosong. Ini mengisi celah tidak beraturan
+    # tanpa menimpa jalan, rumah, plaza, air, atau area inti kerajaan.
+    for y0 in range(y_min, y_max - 3):
+        if houses.size() >= target:
+            break
+        for x0 in range(x_min, x_max - 4):
+            if houses.size() >= target:
+                break
+            if absi(x0 + 2 - CENTER.x) < 20 and absi(y0 + 1 - CENTER.y) < 30:
+                continue
+            var ex_dense: float = float(x0 + 2 - CENTER.x) / (TOWN_RX - 2.0)
+            var ey_dense: float = float(y0 + 1 - CENTER.y) / (TOWN_RY - 2.0)
+            if ex_dense * ex_dense + ey_dense * ey_dense > 0.99:
+                continue
+            var fits_irregular := true
+            for yy in range(y0, y0 + 3):
+                for xx in range(x0, x0 + 4):
+                    if not in_bounds(Vector2i(xx, yy)) or biome[idx(xx, yy)] != 0 or kind[idx(xx, yy)] != K.GROUND:
+                        fits_irregular = false
+                        break
+                if not fits_irregular:
+                    break
+            if not fits_irregular:
+                continue
+            var seed_irregular: int = _h(x0, y0, 211)
+            var no_irregular: int = int(TOWN_HOUSE_POOL[(houses.size() * 13 + seed_irregular) % TOWN_HOUSE_POOL.size()])
+            var dx_irregular: int = absi(x0 - CENTER.x)
+            var dy_irregular: int = absi(y0 - CENTER.y)
+            var district_irregular: String = "residential"
+            if dx_irregular < 34 and dy_irregular < 38:
+                district_irregular = "market"
+            elif y0 > CENTER.y + 22:
+                district_irregular = "outer"
+            elif x0 < CENTER.x - 30:
+                district_irregular = "craft_west"
+            elif x0 > CENTER.x + 30:
+                district_irregular = "craft_east"
+            for yy in range(y0, y0 + 3):
+                for xx in range(x0, x0 + 4):
+                    kind[idx(xx, yy)] = K.HOUSE
+            houses.append({
+                "x": x0, "y": y0, "w": 4, "h": 3,
+                "kind": "house", "variant": seed_irregular % 5,
+                "spr": "res://assets/town/house_%02d.png" % no_irregular,
+                "district": district_irregular
+            })
+            for yy in range(y0, y0 + 3):
+                _road(x0 + 4, yy)
+            for xx in range(x0, x0 + 5):
+                _road(xx, y0 + 3)
+
+    if houses.size() < target:
+        push_warning("Ibu kota hanya berhasil menempatkan %d dari target %d rumah" % [houses.size(), target])
+
+    # Sambungkan empat gerbang kota ke jaringan jalan dunia di luar tembok.
+    var city_gates: Array[Vector2i] = [
+        Vector2i(CENTER.x, CENTER.y - int(TOWN_RY)),
+        Vector2i(CENTER.x + int(TOWN_RX), CENTER.y),
+        Vector2i(CENTER.x, CENTER.y + int(TOWN_RY)),
+        Vector2i(CENTER.x - int(TOWN_RX), CENTER.y)
+    ]
+    var exits: Array = _anchor_points()
+    for portal in PORTALS_MAIN:
+        exits.append(portal["cell"])
+    for gi in city_gates.size():
+        var best_exit: Vector2i = exits[0]
+        var best_dist: float = 1.0e9
+        for exit_cell in exits:
+            var d: float = Vector2(city_gates[gi]).distance_to(Vector2(exit_cell))
+            if d < best_dist:
+                best_dist = d
+                best_exit = exit_cell
+        _wind_road(Vector2(city_gates[gi]), Vector2(best_exit), 12.0, 810 + gi, rng, true, 2)
+
     # lahan portal dibersihkan
     for pt in portals():
         var pc: Vector2i = pt["cell"]
@@ -581,23 +858,27 @@ func _relief_ok(x: int, y: int, margin: int) -> bool:
     return true
 
 
-# Dataran tinggi (hiasan): bercak bukit dari noise; sisi selatan tampak seperti tebing, tapi tetap bisa dilewati.
+# Kontur bukit dekoratif yang tetap bisa dilewati. Noise skala besar membentuk
+# punggung bukit menyambung; noise kecil memecah tepinya agar tidak kotak.
 func _place_hills() -> void:
     hill = PackedByteArray()
     hill.resize(W * H)
-    var nz := FastNoiseLite.new()
-    nz.seed = sd + 41
-    nz.frequency = 0.04
-    # tentukan dulu semua sel bukit, baru dipasang (kalau langsung dipasang, sel tetangga yang sudah CLIFF
-    # membuat _relief_ok menolak sel berikutnya, sehingga bukit hanya jadi titik-titik terpisah)
-    var cells: Array = []
-    for y in range(6, H - 6):
-        for x in range(6, W - 6):
-            if nz.get_noise_2d(x, y) > 0.27 and _relief_ok(x, y, 2):
-                cells.append(idx(x, y))
-    for ci in cells:
-        kind[ci] = K.CLIFF       # bukit padat (tidak bisa dinaiki)
-        ore.erase(ci)
+    var broad := FastNoiseLite.new()
+    broad.seed = sd + 41
+    broad.frequency = 0.022
+    broad.fractal_octaves = 3
+    broad.fractal_gain = 0.55
+    var detail := FastNoiseLite.new()
+    detail.seed = sd + 143
+    detail.frequency = 0.085
+    for y in range(7, H - 7):
+        for x in range(7, W - 7):
+            if not _relief_ok(x, y, 1):
+                continue
+            var large: float = broad.get_noise_2d(x, y)
+            var small: float = detail.get_noise_2d(x, y)
+            if large > 0.12 and small > -0.48:
+                hill[idx(x, y)] = 1
 
 
 # Punggung tebing (menghalangi): tembok pendek 2 baris dengan celah, supaya peta terasa bertingkat tanpa menutup jalan.
@@ -944,7 +1225,8 @@ func _put(path: String, cx: float, by: float, keep: Array, solid_frac: float = -
             if not in_bounds(Vector2i(xx, yy)):
                 return false
             var kk: int = kind[idx(xx, yy)]
-            if kk != K.GROUND and not (_allow_plaza and kk == K.PLAZA):
+            var road_ok: bool = _allow_road_deco and kk == K.DIRT
+            if kk != K.GROUND and not (_allow_plaza and kk == K.PLAZA) and not road_ok:
                 return false
             cells.append(idx(xx, yy))
     var fr := Rect2(float(x0 * TILE), float((fy - nrow + 1) * TILE), float((x1 - x0 + 1) * TILE), float(nrow * TILE))
@@ -952,7 +1234,7 @@ func _put(path: String, cx: float, by: float, keep: Array, solid_frac: float = -
         if fr.intersects(kr):
             return false
     for c in cells:
-        if kind[c] == K.PLAZA:
+        if kind[c] == K.PLAZA or kind[c] == K.DIRT:
             plaza_cells[c] = true
         kind[c] = K.HOUSE
     keep.append(fr)
@@ -982,9 +1264,10 @@ func _decal(path: String, cx: float, top: float) -> void:
 # (pohon, semak, batu, pagar...) tersebar di sekeliling. Semua deterministik dari posisi kastil.
 func _castle_deco(site: Vector2i, cw: int, ch: int, vis_h: int, b: int) -> void:
     var id: String = IDS[b]
-    if not CastleDeco.DATA.has(id):
+    var deco_id: String = "forest" if id == "enchanted" else id
+    if not CastleDeco.DATA.has(deco_id):
         return
-    var D: Dictionary = CastleDeco.DATA[id]
+    var D: Dictionary = CastleDeco.DATA[deco_id]
     var r := RandomNumberGenerator.new()
     r.seed = site.x * 7919 + site.y * 104729 + b * 31
     var up: int = vis_h - ch
@@ -1131,13 +1414,13 @@ func _plaza_cell(x: int, y: int) -> void:
 
 func _town_deco() -> void:
     var T := "res://assets/town/"
-    # jalan besar: lebar 4 dari gerbang kastil lurus ke selatan, dan dua jalan melintang lebar 4 (ubin alun-alun)
+    # Jalan prosesi dari gerbang kastil sampai gerbang selatan kota.
     var av_x0: int = CENTER.x - 2
     var av_y0: int = (int(_castle_gate(0).y) - 1) if castles.size() > 0 else CENTER.y - 12
-    for y in range(av_y0, CENTER.y + 21):
+    for y in range(av_y0, CENTER.y + int(TOWN_RY) - 2):
         for x in range(av_x0, av_x0 + 4):
             _plaza_cell(x, y)
-    for rowy in [136, 145]:
+    for rowy in [CENTER.y + 8, CENTER.y + 17]:
         for y in range(rowy, rowy + 4):
             for x in range(CENTER.x - 28, CENTER.x + 35):
                 _plaza_cell(x, y)
@@ -1149,17 +1432,31 @@ func _town_deco() -> void:
     var gate: Vector2 = _castle_gate(0) if castles.size() > 0 else Vector2(CENTER.x - 1, CENTER.y - 12)
     var gx: int = int(gate.x)
     var gy: int = int(gate.y)
+    # Beberapa petak taman terbuka diisi kolam dekoratif; _put menjaga jarak dari rumah/objek lain.
+    var pond_sites: Array[Vector2i] = [
+        Vector2i(CENTER.x - 62, CENTER.y - 42),
+        Vector2i(CENTER.x + 61, CENTER.y - 39),
+        Vector2i(CENTER.x - 58, CENTER.y + 43),
+        Vector2i(CENTER.x + 60, CENTER.y + 41),
+        Vector2i(CENTER.x - 5, CENTER.y + 57)
+    ]
+    var ponds_added := 0
+    for ps in pond_sites:
+        if _put_near(T + "pond.png", float(ps.x * TILE + 16), float((ps.y + 1) * TILE), keep, 0.72, 2):
+            ponds_added += 1
+        if ponds_added >= 4:
+            break
     # alun-alun: air mancur, kios, lampu
     _allow_plaza = true
     _put(T + "fountain.png", float(CENTER.x * TILE), float((CENTER.y + 2) * TILE), keep, 0.7, 1)
-    var stalls := [[249, CENTER.y], [263, CENTER.y], [249, CENTER.y + 3], [263, CENTER.y + 3], [253, CENTER.y + 3], [259, CENTER.y + 3]]
+    var stalls := [[CENTER.x - 7, CENTER.y], [CENTER.x + 7, CENTER.y], [CENTER.x - 7, CENTER.y + 3], [CENTER.x + 7, CENTER.y + 3], [CENTER.x - 3, CENTER.y + 3], [CENTER.x + 3, CENTER.y + 3]]
     var si := 1
     for st in stalls:
         _tp(T + "stall_%d.png" % si, int(st[0]), int(st[1]), keep, 1)
         si = si % 8 + 1
-    for lp in [[246, CENTER.y - 2], [266, CENTER.y - 2], [246, CENTER.y + 3], [266, CENTER.y + 3], [256, CENTER.y - 2], [256, CENTER.y + 4]]:
+    for lp in [[CENTER.x - 10, CENTER.y - 2], [CENTER.x + 10, CENTER.y - 2], [CENTER.x - 10, CENTER.y + 3], [CENTER.x + 10, CENTER.y + 3], [CENTER.x, CENTER.y - 2], [CENTER.x, CENTER.y + 4]]:
         _tp(T + "lights_%d.png" % (1 + r.randi() % 15), int(lp[0]), int(lp[1]), keep, 1)
-    _put(T + "well.png", float(251 * TILE), float((CENTER.y + 4) * TILE), keep, 0.7, 1)
+    _put(T + "well.png", float((CENTER.x - 5) * TILE), float((CENTER.y + 4) * TILE), keep, 0.7, 1)
     _allow_plaza = false
     # jalan menuju kastil: patung, panji, lampu
     _tp(T + "statue_1.png", gx - 3, gy + 1, keep, 1)
@@ -1180,15 +1477,18 @@ func _town_deco() -> void:
     _try_any(T + "tower.png", [Vector2(cx0 - 24, CENTER.y + 22), Vector2(cx0 - 26, CENTER.y + 18), Vector2(cx0 - 22, CENTER.y + 24)], keep, 2, 0.8)
     # tembok keliling (elips) + ubin dasar; jalan tanah dibiarkan terbuka sebagai gerbang
     var ring: Array = []
-    for y in range(CENTER.y - 33, CENTER.y + 34):
-        for x in range(CENTER.x - 37, CENTER.x + 38):
+    for y in range(CENTER.y - int(TOWN_RY) - 1, CENTER.y + int(TOWN_RY) + 2):
+        for x in range(CENTER.x - int(TOWN_RX) - 1, CENTER.x + int(TOWN_RX) + 2):
             if not in_bounds(Vector2i(x, y)):
                 continue
             var ex: float = float(x - CENTER.x) / TOWN_RX
             var ey: float = float(y - CENTER.y) / TOWN_RY
             var e: float = ex * ex + ey * ey
             if e >= 0.9 and e < 1.0:
-                ring.append(Vector2i(x, y))
+                # Empat gerbang utama dibiarkan terbuka dan bertemu langsung dengan boulevard.
+                var gate_open: bool = (absi(x - CENTER.x) <= 3) or (absi(y - CENTER.y) <= 3)
+                if not gate_open:
+                    ring.append(Vector2i(x, y))
     for c in ring:
         var ci2: int = idx(c.x, c.y)
         var kk: int = kind[ci2]
@@ -1197,7 +1497,7 @@ func _town_deco() -> void:
             ore.erase(ci2)
     for c in ring:
         var ci3: int = idx(c.x, c.y)
-        if kind[ci3] != K.GROUND:
+        if kind[ci3] != K.GROUND and kind[ci3] != K.DIRT:
             continue
         kind[ci3] = K.HOUSE
         _decal(T + "wall_tile.png", float(c.x * TILE + 16), float(c.y * TILE))
@@ -1211,8 +1511,8 @@ func _town_deco() -> void:
     var small_solid := ["barrel_1", "barrel_2", "crate_1", "crate_2", "crate_3", "basket", "bench", "trough", "cart", "planter", "hedge", "bush_1", "bush_2", "bush_3", "pine_1", "pine_2", "sign_1", "sign_2", "post", "notice", "clock", "cart2"]
     var flat := ["flw_1", "flw_2", "flw_3", "flw_4", "flw_5", "bed"]
     var wells := 0
-    for y in range(CENTER.y - 30, CENTER.y + 31):
-        for x in range(CENTER.x - 34, CENTER.x + 35):
+    for y in range(CENTER.y - int(TOWN_RY) + 3, CENTER.y + int(TOWN_RY) - 2):
+        for x in range(CENTER.x - int(TOWN_RX) + 3, CENTER.x + int(TOWN_RX) - 2):
             var ex2: float = float(x - CENTER.x) / (TOWN_RX - 2.5)
             var ey2: float = float(y - CENTER.y) / (TOWN_RY - 2.5)
             if ex2 * ex2 + ey2 * ey2 >= 1.0 or not in_bounds(Vector2i(x, y)):
@@ -1220,19 +1520,28 @@ func _town_deco() -> void:
             if kind[idx(x, y)] != K.GROUND:
                 continue
             var roll: float = r.randf()
-            if roll < 0.035:
+            if roll < 0.012:
                 _decal(T + flat[r.randi() % flat.size()] + ".png", float(x * TILE + 16), float(y * TILE))
-            elif roll < 0.058:
+            elif roll < 0.035:
                 var nm: String = small_solid[r.randi() % small_solid.size()]
                 _tp(T + nm + ".png", x, y, keep, 1)
     for i in 6:
         _try_any(T + "well.png", [Vector2(cx0 - 20 + i * 8, CENTER.y + 14 + (i % 2) * 6)], keep, 1)
-    # pagar & tiang lampu sepanjang jalan melintang
+    # Lampu berjajar di boulevard, jalan utama, dan beberapa jalan distrik.
+    # Lampu ditempatkan pada bahu jalan; sistem footprint tetap memeriksa rumah/dekorasi.
     _allow_plaza = true
-    for lx in range(CENTER.x - 28, CENTER.x + 30, 6):
-        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, 135, keep, 1)
-        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx + 3, 140, keep, 1)
-        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, 144, keep, 1)
+    _allow_road_deco = true
+    for ly in range(CENTER.y - int(TOWN_RY) + 9, CENTER.y + int(TOWN_RY) - 5, 8):
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), CENTER.x - 4, ly, keep, 1)
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), CENTER.x + 5, ly, keep, 1)
+    for lx in range(CENTER.x - int(TOWN_RX) + 9, CENTER.x + int(TOWN_RX) - 5, 10):
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, CENTER.y - 4, keep, 1)
+        _tp(T + "lights_%d.png" % (1 + r.randi() % 15), lx, CENTER.y + 5, keep, 1)
+    for sx in range(CENTER.x - 60, CENTER.x + 61, 20):
+        for ly in range(CENTER.y - int(TOWN_RY) + 12, CENTER.y + int(TOWN_RY) - 8, 12):
+            _tp(T + "lights_%d.png" % (1 + r.randi() % 15), sx - 2, ly, keep, 1)
+            _tp(T + "lights_%d.png" % (1 + r.randi() % 15), sx + 3, ly, keep, 1)
+    _allow_road_deco = false
     _allow_plaza = false
     # pohon tinggi (pinus) mengapit jalan besar dan alun-alun
     var pines := [Vector2(-4, -7), Vector2(5, -7), Vector2(-4, -3), Vector2(5, -3), Vector2(-12, 0), Vector2(13, 0), Vector2(-14, 3), Vector2(15, 3),
@@ -1410,8 +1719,8 @@ func _wind_road(a: Vector2, b: Vector2, amp: float, seed_i: int, rng: RandomNumb
 
 # Gubuk tunggal dan perumahan kecil di hutan/gurun/salju (tidak di gunung api), disambung jalan setapak
 func _place_outposts(rng: RandomNumberGenerator) -> void:
-    # [biome, jumlah perumahan, jumlah gubuk]
-    var plan := [[1, 6, 8], [2, 4, 6], [3, 4, 6], [5, 4, 5], [6, 3, 4], [7, 3, 4], [8, 4, 5], [9, 4, 5], [10, 4, 5], [11, 4, 5], [12, 4, 5], [13, 4, 5], [14, 4, 5], [15, 4, 5]]
+    # [biome, jumlah cluster permukiman, jumlah gubuk tunggal]. Gunung Api sengaja dikecualikan: tidak ada desa biasa.
+    var plan := [[1, 36, 42], [2, 30, 36], [3, 30, 36], [5, 18, 24], [6, 18, 24], [7, 18, 24], [8, 22, 28], [9, 18, 24], [10, 18, 24], [11, 18, 24], [12, 18, 24], [13, 18, 24], [14, 18, 24], [15, 18, 24]]
     var taken: Array = []
     for lr in LAIRS:
         taken.append(lr["cell"])
@@ -1436,7 +1745,7 @@ func _place_outposts(rng: RandomNumberGenerator) -> void:
 
 func _find_site(b: int, n_house: int, taken: Array, rng: RandomNumberGenerator) -> Vector2i:
     var wdt: int = 4 + (n_house - 1) * 6
-    for tr in 900:
+    for tr in 1400:
         var x: int = rng.randi_range(8, W - 9 - wdt)
         var y: int = rng.randi_range(8, H - 14)
         var c := Vector2i(x, y)
@@ -1446,15 +1755,17 @@ func _find_site(b: int, n_house: int, taken: Array, rng: RandomNumberGenerator) 
             continue
         var ok := true
         for t in taken:
-            if Vector2(c - Vector2i(t)).length() < 20.0:
+            if Vector2(c - Vector2i(t)).length() < 15.0:
                 ok = false
                 break
         if not ok:
             continue
-        # jangan menimpa air
+        # Jangan menimpa air, rumah, plaza, atau jalan yang sudah ada.
+        # Ini juga mencegah cluster baru bertumpuk dengan permukiman sebelumnya.
         for yy in range(y - 1, y + 6):
             for xx in range(x - 1, x + wdt + 1):
-                if kind[idx(xx, yy)] == K.WATER:
+                var occupied: int = kind[idx(xx, yy)]
+                if occupied == K.WATER or occupied == K.HOUSE or occupied == K.DIRT or occupied == K.PLAZA:
                     ok = false
         if ok:
             return c
@@ -1477,14 +1788,38 @@ func _build_outpost(site: Vector2i, n_house: int, b: int, hamlet: bool, rng: Ran
             for xx in 4:
                 kind[idx(x0 + xx, site.y + yy)] = K.HOUSE
         var v: int = 2 if not hamlet else int(variants[rng.randi() % variants.size()])
-        houses.append({"x": x0, "y": site.y, "w": 4, "h": 3, "kind": "hut" if not hamlet else "house", "variant": v, "biome": b})
+        var house_styles := ["thatch", "red", "blue", "manor"]
+        var style_i: int = (h + site.x + site.y) % house_styles.size()
+        var house_sprite: String = "res://assets/houses/b%d_%s.png" % [b, house_styles[style_i]]
+        houses.append({"x": x0, "y": site.y, "w": 4, "h": 3, "kind": "hut" if not hamlet else "house", "variant": v, "biome": b, "spr": house_sprite})
         # halaman depan
         _road(x0 + 1, site.y + 3)
         _road(x0 + 2, site.y + 3)
     if hamlet:
-        for xx in range(site.x, site.x + wdt):
+        # Jalan kampung dua tile dengan plaza kecil di titik kumpul.
+        for xx in range(site.x - 1, site.x + wdt + 1):
             _road(xx, site.y + 4)
-    safe_zones.append(Rect2i(site.x - 3, site.y - 3, wdt + 6, 12))
+            _road(xx, site.y + 5)
+        var plaza_cx: int = site.x + int(wdt / 2)
+        for py in range(site.y + 6, site.y + 9):
+            for px in range(plaza_cx - 2, plaza_cx + 3):
+                if in_bounds(Vector2i(px, py)) and kind[idx(px, py)] == K.GROUND:
+                    kind[idx(px, py)] = K.PLAZA
+    safe_zones.append(Rect2i(site.x - 3, site.y - 3, wdt + 6, 14))
+    # Trotoar batu tipis di sisi jalan kampung, hanya di sekitar cluster.
+    for yy in range(site.y + 3, site.y + 7):
+        for xx in range(site.x - 2, site.x + wdt + 2):
+            if not in_bounds(Vector2i(xx, yy)) or kind[idx(xx, yy)] != K.GROUND:
+                continue
+            var beside_road: bool = false
+            for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+                var nx: int = xx + d.x
+                var ny: int = yy + d.y
+                if in_bounds(Vector2i(nx, ny)) and kind[idx(nx, ny)] == K.DIRT:
+                    beside_road = true
+                    break
+            if beside_road:
+                kind[idx(xx, yy)] = K.PLAZA
     # jalan setapak ke jalan utama terdekat
     var start := Vector2i(site.x + 1, site.y + 4)
     var best := Vector2i(-1, -1)
@@ -1496,6 +1831,34 @@ func _build_outpost(site: Vector2i, n_house: int, b: int, hamlet: bool, rng: Ran
             best = tp
     if best.x >= 0 and bd > 3.0:
         _wind_road(Vector2(start), Vector2(best), 5.0, 100 + site.x * 7 + site.y, rng, false)
+
+    # Furniture ringan khas biome: gunakan atlas dekorasi biome yang sudah ada.
+    var deco_id: String = "forest" if b == 8 else IDS[b]
+    if CastleDeco.DATA.has(deco_id):
+        var deco: Dictionary = CastleDeco.DATA[deco_id]
+        var deco_keep: Array = []
+        for hidx in range(n_house):
+            var hx: int = site.x + hidx * 6
+            deco_keep.append(Rect2(float(hx * TILE), float(site.y * TILE), 4.0 * TILE, 3.0 * TILE).grow(8.0))
+        var lights: Array = deco.get("lights", [])
+        if not lights.is_empty():
+            var light_path: String = String(lights[(site.x + site.y) % lights.size()])
+            _put_near(light_path, float((site.x - 2) * TILE + 16), float((site.y + 3) * TILE), deco_keep, 0.55, 1)
+            _put_near(light_path, float((site.x + wdt + 2) * TILE + 16), float((site.y + 3) * TILE), deco_keep, 0.55, 1)
+        var specials: Array = deco.get("special", [])
+        if hamlet and not specials.is_empty():
+            var special_path: String = String(specials[(site.x + site.y + 1) % specials.size()])
+            _put_near(special_path, float((site.x + wdt / 2) * TILE + 16), float((site.y + 5) * TILE), deco_keep, 0.55, 1)
+        # Scatter props mengisi sudut kampung: pagar, batu hias, vegetasi, dan detail atlas biome.
+        var scatter: Array = deco.get("scatter", [])
+        if hamlet and not scatter.is_empty():
+            var scatter_count: int = mini(5, scatter.size())
+            for si in scatter_count:
+                var scatter_path: String = String(scatter[(site.x * 3 + site.y + si * 7) % scatter.size()])
+                var spread: int = maxi(wdt - 3, 1)
+                var side_x: float = float((site.x + 1 + ((si * 7 + site.y) % spread)) * TILE + 16)
+                var side_y: float = float((site.y + 6 + si % 2) * TILE)
+                _put_near(scatter_path, side_x, side_y, deco_keep, 0.45, 1)
 
 
 # Tiga tingkat jalan. tier 3 = jalan utama (lebar 4, pinggir 2 petak dibersihkan dari pohon),
@@ -1585,10 +1948,41 @@ func _blob(tile: int, cx: int, cy: int, r: int, rng: RandomNumberGenerator) -> v
 # ------------------------------------------------------------------ collision
 # Tabrakan dibuat per chunk. Sel padat yang berdekatan digabung jadi kotak besar (jauh lebih
 # sedikit shape), dan hanya chunk di sekitar pemain (3x3) yang aktif di mesin fisika.
+# Pasang sprite rumah sebagai child dari layer Y-sort bersama pemain/NPC.
+# Sprite tidak lagi dibake ke tekstur tanah, sehingga karakter bisa berada di belakang/depan rumah
+# berdasarkan posisi kaki, bukan selalu tampak berdiri di atas atap.
+func attach_house_layer(parent: Node2D) -> void:
+    if parent == null:
+        return
+    for hs in houses:
+        var path: String = String(hs.get("spr", ""))
+        if path == "":
+            continue
+        var tex: Texture2D = _dtex(path)
+        if tex == null:
+            continue
+        var hcx: float = float(int(hs["x"]) * TILE) + float(int(hs["w"]) * TILE) * 0.5
+        var hby: float = float((int(hs["y"]) + int(hs["h"])) * TILE) - 2.0
+        var target_w: float = float(tex.get_width())
+        var target_h: float = float(tex.get_height())
+        if path.contains("/refresh/"):
+            target_w = 84.0
+            target_h = minf(156.0, float(tex.get_height()) * target_w / float(tex.get_width()))
+        var spr := Sprite2D.new()
+        spr.texture = tex
+        spr.centered = true
+        spr.position = Vector2(hcx, hby + 6.0)
+        spr.offset = Vector2(0.0, -target_h * 0.5)
+        spr.scale = Vector2(target_w / float(tex.get_width()), target_h / float(tex.get_height()))
+        spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+        parent.add_child(spr)
+
+
 func _build_collision() -> void:
-    for cy in range(H / CH):
-        for cx in range(W / CH):
-            _build_chunk_collision(Vector2i(cx, cy))
+    # Jangan membuat 4096 StaticBody saat world 1 membesar. Collision dibuat hanya
+    # untuk ring 3x3 di sekitar pemain, lalu dipindahkan saat pemain pindah chunk.
+    _col_center = Vector2i(-99, -99)
+    update_collision_ring(spawn_point(), true)
 
 
 func _build_chunk_collision(ck: Vector2i) -> void:
@@ -1612,9 +2006,9 @@ func _build_chunk_collision(ck: Vector2i) -> void:
         var runs := {}
         var x := x0
         while x < x0 + CH:
-            if is_solid_kind(kind[idx(x, y)]):
+            if _collision_solid_cell(Vector2i(x, y)):
                 var xs := x
-                while x < x0 + CH and is_solid_kind(kind[idx(x, y)]):
+                while x < x0 + CH and _collision_solid_cell(Vector2i(x, y)):
                     x += 1
                 runs[xs * 1000 + x] = [xs, x]
             else:
@@ -1646,12 +2040,22 @@ func update_collision_ring(pos: Vector2, force: bool = false) -> void:
     if ck == _col_center and not force:
         return
     _col_center = ck
+    for dy in range(-1, 2):
+        for dx in range(-1, 2):
+            var near_ck := ck + Vector2i(dx, dy)
+            if near_ck.x < 0 or near_ck.y < 0 or near_ck.x >= W / CH or near_ck.y >= H / CH:
+                continue
+            if not cbodies.has(near_ck):
+                _build_chunk_collision(near_ck)
     for key in cbodies.keys():
         var want: bool = absi(key.x - ck.x) <= 1 and absi(key.y - ck.y) <= 1
-        var m: int = Node.PROCESS_MODE_INHERIT if want else Node.PROCESS_MODE_DISABLED
-        var b: StaticBody2D = cbodies[key]
-        if b.process_mode != m:
-            b.process_mode = m
+        var body: StaticBody2D = cbodies[key]
+        if want:
+            if body.process_mode != Node.PROCESS_MODE_INHERIT:
+                body.process_mode = Node.PROCESS_MODE_INHERIT
+        else:
+            body.queue_free()
+            cbodies.erase(key)
 
 
 func _set_kind(c: Vector2i, k: int) -> void:
@@ -1815,10 +2219,13 @@ func _patch_cell(c: Vector2i) -> void:
 func _compute_reachable() -> void:
     reachable_mask.resize(W * H)
     var start: Vector2i = Vector2i(CENTER.x, CENTER.y + 3)
-    var stack: Array[Vector2i] = [start]
+    # PackedInt32Array menghindari Array Vector2i raksasa saat flood-fill map 1M tile.
+    var stack := PackedInt32Array()
+    stack.append(idx(start.x, start.y))
     reachable_mask[idx(start.x, start.y)] = 1
     while not stack.is_empty():
-        var cur: Vector2i = stack.pop_back()
+        var cur_i: int = stack.pop_back()
+        var cur := Vector2i(cur_i % W, int(cur_i / W))
         for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
             var n: Vector2i = cur + d
             if not in_bounds(n):
@@ -1826,9 +2233,11 @@ func _compute_reachable() -> void:
             var ni := idx(n.x, n.y)
             if reachable_mask[ni] == 0 and not is_solid_cell(n):
                 reachable_mask[ni] = 1
-                stack.append(n)
-    for y in H:
-        for x in W:
+                stack.append(ni)
+    # Titik spawn/monster/NPC cukup disampel tiap 2 tile; mengurangi pemakaian RAM
+    # open_by_biome tanpa membuat zona penempatan terasa jarang.
+    for y in range(0, H, 2):
+        for x in range(0, W, 2):
             var i := idx(x, y)
             if reachable_mask[i] == 1 and _is_open(Vector2i(x, y), 1) and not _in_safe_zone(x, y):
                 open_by_biome[biome[i]].append(Vector2i(x, y))
@@ -2020,14 +2429,12 @@ func _draw_structures(ci: CanvasItem, area: Rect2) -> void:
         if hr.intersects(area):
             var hcx: float = float(int(hs["x"]) * TILE) + float(int(hs["w"]) * TILE) * 0.5
             var hby: float = float((int(hs["y"]) + int(hs["h"])) * TILE) - 2.0
-            if String(hs.get("spr", "")) == "":
+            var hspr: String = String(hs.get("spr", ""))
+            var htex: Texture2D = _dtex(hspr) if hspr != "" else null
+            if htex == null:
                 _apron(ci, hcx, hby, float(int(hs["w"]) * TILE) * 0.62, MAP_COL[int(hs.get("biome", 0))].darkened(0.45), int(hs["x"]) * 131 + int(hs["y"]))
             Art.ellipse(ci, Vector2(hcx, hby), float(int(hs["w"]) * TILE) * 0.52, 9.0, Color(0, 0, 0, 0.2), 20)
-            var hspr: String = String(hs.get("spr", ""))
-            if hspr != "" and _dtex(hspr) != null:
-                var ht: Texture2D = _dtex(hspr)
-                ci.draw_texture(ht, Vector2(hcx - ht.get_width() / 2.0, hby + 6.0 - ht.get_height()))
-            else:
+            if htex == null:
                 Art.draw_house(ci, int(hs["x"]) * TILE, int(hs["y"]) * TILE, hs["w"], hs["h"], hs["kind"], hs["variant"], int(hs.get("biome", 0)))
     for lr in LAIRS:
         var lc: Vector2 = cell_center(lr["cell"])
@@ -2109,13 +2516,23 @@ func _draw_cell(ci: CanvasItem, x: int, y: int) -> void:
                 ci.draw_line(Vector2(sx, pos.y + 12), Vector2(sx + 6, pos.y + 12), Color(1, 1, 1, 0.35), 1.0)
             return
         K.DIRT:
-            var dl: Array = dirt_by_biome[b]
-            ci.draw_texture(dl[hv % dl.size()], pos)
-            _dirt_edges(ci, x, y, pos, b, hv)
-            _road_fringe(ci, x, y, pos, b, hv)
+            var dx_town: float = float(x - CENTER.x) / TOWN_RX
+            var dy_town: float = float(y - CENTER.y) / TOWN_RY
+            var city_road: bool = world_id == 0 and b == 0 and dx_town * dx_town + dy_town * dy_town < 1.08
+            if city_road:
+                ci.draw_texture(plaza_tex, pos)
+                _town_road_curb(ci, x, y, pos)
+            else:
+                var dl: Array = dirt_by_biome[b]
+                ci.draw_texture(dl[hv % dl.size()], pos)
+                _dirt_edges(ci, x, y, pos, b, hv)
+                _road_fringe(ci, x, y, pos, b, hv)
+                _biome_road_detail(ci, x, y, pos, b, hv)
             return
         K.PLAZA:
             ci.draw_texture(plaza_tex, pos)
+            if world_id == 0 and b == 0:
+                _town_road_curb(ci, x, y, pos)
             return
     # tanah dasar + variasi warna + percampuran antar biome
     var tn: float = _tone_at(x, y)
@@ -2138,6 +2555,7 @@ func _draw_cell(ci: CanvasItem, x: int, y: int) -> void:
         K.GROUND, K.STUMP:
             _decor(ci, b, pos, hv)
             _decor_extra(ci, b, pos, x, y)
+            _biome_sidewalk(ci, x, y, pos, b, hv)
             if k == K.STUMP:
                 Art.draw_stump(ci, pos + Vector2(16, 16))
         K.TREE:
@@ -2158,24 +2576,76 @@ func _is_hill(x: int, y: int) -> bool:
     return x >= 0 and y >= 0 and x < W and y < H and hill.size() == W * H and hill[idx(x, y)] == 1
 
 
-# Dataran tinggi: permukaan lebih terang, bibir terang di utara, dinding tebing di selatan, bayangan di sisi barat/timur.
+# Kontur permukaan: bibir atas, sisi teduh, garis lapisan tanah, dan aksen kecil
+# mengikuti warna biome tanpa menambah node atau animasi.
 func _draw_hill(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int, hv: int) -> void:
-    ci.draw_rect(Rect2(pos, Vector2(TILE, TILE)), Color(1.0, 0.98, 0.85, 0.10))
     var base: Color = MAP_COL[b]
-    if not _is_hill(x, y - 1):
-        ci.draw_rect(Rect2(pos.x, pos.y, TILE, 2), Color(1, 1, 0.9, 0.35))
-    if not _is_hill(x - 1, y):
-        ci.draw_rect(Rect2(pos.x, pos.y, 2, TILE), Color(1, 1, 0.9, 0.2))
-    if not _is_hill(x + 1, y):
-        ci.draw_rect(Rect2(pos.x + TILE - 3, pos.y, 3, TILE), Color(0, 0, 0, 0.16))
-    if not _is_hill(x, y + 1):
-        var face: Color = base.darkened(0.5)
-        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 10, TILE, 10), face)
-        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 10, TILE, 2), base.lightened(0.25))
-        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 2, TILE, 2), Color(0, 0, 0, 0.35))
-        for j in 3:
-            var cx: float = pos.x + float((hv >> (j * 3)) % 26) + 3.0
-            ci.draw_line(Vector2(cx, pos.y + TILE - 8), Vector2(cx, pos.y + TILE - 3), face.darkened(0.3), 1.0)
+    var surface: Color = base.lightened(0.10)
+    var accent: Color = base.lightened(0.34)
+    match b:
+        0, 1, 8, 9, 10, 14:
+            surface = base.lerp(Color(0.24, 0.48, 0.22), 0.28)
+            accent = Color(0.63, 0.76, 0.43, 0.85)
+        2:
+            surface = base.lerp(Color(0.82, 0.65, 0.38), 0.24)
+            accent = Color(1.0, 0.86, 0.58, 0.9)
+        3:
+            surface = base.lerp(Color(0.83, 0.91, 0.98), 0.30)
+            accent = Color(1.0, 1.0, 1.0, 0.95)
+        4:
+            surface = base.lerp(Color(0.34, 0.12, 0.10), 0.25)
+            accent = Color(1.0, 0.48, 0.18, 0.85)
+        5, 6, 7:
+            surface = base.lerp(Color(0.12, 0.12, 0.22), 0.25)
+            accent = Color(0.62, 0.48, 0.82, 0.75)
+        11, 13, 15:
+            surface = base.lerp(Color(0.22, 0.58, 0.68), 0.22)
+            accent = Color(0.65, 0.92, 1.0, 0.85)
+        12:
+            surface = base.lerp(Color(0.48, 0.39, 0.30), 0.25)
+            accent = Color(0.83, 0.72, 0.55, 0.8)
+    var top_open: bool = not _is_hill(x, y - 1)
+    var left_open: bool = not _is_hill(x - 1, y)
+    var right_open: bool = not _is_hill(x + 1, y)
+    var bottom_open: bool = not _is_hill(x, y + 1)
+    ci.draw_rect(Rect2(pos, Vector2(TILE, TILE)), surface)
+    if top_open:
+        ci.draw_rect(Rect2(pos.x + 1, pos.y + 1, TILE - 2, 3), accent)
+        ci.draw_line(pos + Vector2(3, 6), pos + Vector2(TILE - 4, 6), Color(1, 1, 1, 0.16), 1.0)
+    if left_open:
+        ci.draw_rect(Rect2(pos.x, pos.y, 2, TILE), surface.lightened(0.16))
+    if right_open:
+        ci.draw_rect(Rect2(pos.x + TILE - 3, pos.y, 3, TILE), Color(0, 0, 0, 0.13))
+    if bottom_open:
+        var face: Color = base.darkened(0.34)
+        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 8, TILE, 8), face)
+        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 8, TILE, 2), base.lightened(0.18))
+        ci.draw_line(pos + Vector2(2, TILE - 3), pos + Vector2(TILE - 2, TILE - 3), Color(0, 0, 0, 0.22), 1.0)
+    # Detail permukaan kecil mengikuti karakter biome, semuanya statis dan deterministik.
+    if hv % 11 == 0:
+        var sx: float = pos.x + float((hv >> 4) % 20) + 5.0
+        var sy: float = pos.y + float((hv >> 9) % 12) + 9.0
+        ci.draw_line(Vector2(sx, sy), Vector2(sx + 5, sy - 1), base.darkened(0.22), 1.0)
+    if hv % 37 == 0:
+        var rx: float = pos.x + float((hv >> 7) % 20) + 5.0
+        var ry: float = pos.y + float((hv >> 12) % 16) + 8.0
+        ci.draw_rect(Rect2(rx, ry, 3, 2), base.darkened(0.28))
+    if b == 3 and hv % 5 == 0:
+        var sx2: float = pos.x + float((hv >> 5) % 22) + 4.0
+        var sy2: float = pos.y + float((hv >> 10) % 20) + 5.0
+        ci.draw_circle(Vector2(sx2, sy2), 1.2, Color(1, 1, 1, 0.75))
+    elif b == 4 and hv % 7 == 0:
+        var cx2: float = pos.x + float((hv >> 6) % 20) + 5.0
+        var cy2: float = pos.y + float((hv >> 11) % 18) + 7.0
+        ci.draw_line(Vector2(cx2, cy2), Vector2(cx2 + 3, cy2 + 4), Color(1.0, 0.42, 0.12, 0.75), 1.0)
+    elif (b == 8 or b == 9 or b == 10) and hv % 9 == 0:
+        var fx: float = pos.x + float((hv >> 4) % 22) + 4.0
+        var fy: float = pos.y + float((hv >> 9) % 18) + 7.0
+        ci.draw_circle(Vector2(fx, fy), 1.0, accent)
+    elif (b == 11 or b == 13 or b == 15) and hv % 13 == 0:
+        var gx: float = pos.x + float((hv >> 3) % 22) + 4.0
+        var gy: float = pos.y + float((hv >> 8) % 18) + 7.0
+        ci.draw_line(Vector2(gx, gy + 3), Vector2(gx + 2, gy - 2), accent, 1.0)
 
 
 # Tebing penghalang: tembok batu 2 baris. Baris atas = permukaan, baris bawah = dinding bergaris.
@@ -2247,6 +2717,22 @@ func _shore(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int) -> void:
                 ci.draw_circle(lc + Vector2(-1, -1), 1.6, Color(1.0, 0.6, 0.75))
         elif hv % 11 == 0:
             ci.draw_line(pos + Vector2(6, 16), pos + Vector2(14, 16), Color(1, 1, 1, 0.16), 1.0)
+    # Kilau air dan butiran tepian dibedakan menurut jenis perairan biome.
+    if land > 0 and hv % 3 == 0:
+        var wx: float = pos.x + float((hv >> 5) % 18) + 6.0
+        var wy: float = pos.y + float((hv >> 10) % 20) + 6.0
+        var foam := Color(0.88, 0.96, 1.0, 0.48)
+        if b == 2:
+            foam = Color(0.94, 0.79, 0.52, 0.58)
+        elif b == 3:
+            foam = Color(1.0, 1.0, 1.0, 0.72)
+        elif b == 4:
+            foam = Color(1.0, 0.62, 0.24, 0.58)
+        elif b == 13:
+            foam = Color(0.55, 1.0, 0.94, 0.62)
+        ci.draw_line(Vector2(wx, wy), Vector2(wx + 4.0, wy - 1.0), foam, 1.0)
+        if hv % 2 == 0:
+            ci.draw_circle(Vector2(wx + 6.0, wy + 2.0), 1.0, foam)
 
 
 # Transisi tepi jalan: tanah dasar biome "merembes" ke pinggir tile jalan dengan bentuk bergerigi.
@@ -2313,6 +2799,160 @@ func _dirt_edges_plain(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int = 0)
 func _is_path(x: int, y: int) -> bool:
     var k := get_kind(Vector2i(x, y))
     return k == K.DIRT or k == K.PLAZA or k == K.HOUSE
+
+
+# Trotoar prosedural: strip batu kecil di tile tanah yang berbatasan dengan jalan kota.
+func _town_sidewalk(ci: CanvasItem, x: int, y: int, pos: Vector2) -> void:
+    var ex: float = float(x - CENTER.x) / (TOWN_RX + 2.0)
+    var ey: float = float(y - CENTER.y) / (TOWN_RY + 2.0)
+    if ex * ex + ey * ey > 1.0:
+        return
+    var stone := Color(0.48, 0.46, 0.41, 0.92)
+    var seam := Color(0.22, 0.21, 0.19, 0.8)
+    var highlight := Color(0.72, 0.68, 0.59, 0.72)
+    if get_kind(Vector2i(x, y - 1)) == K.DIRT or get_kind(Vector2i(x, y - 1)) == K.PLAZA:
+        ci.draw_rect(Rect2(pos.x, pos.y, TILE, 5), stone)
+        ci.draw_rect(Rect2(pos.x, pos.y + 4, TILE, 1), seam)
+        ci.draw_line(pos + Vector2(0, 1), pos + Vector2(TILE, 1), highlight, 1.0)
+    if get_kind(Vector2i(x, y + 1)) == K.DIRT or get_kind(Vector2i(x, y + 1)) == K.PLAZA:
+        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 5, TILE, 5), stone)
+        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 5, TILE, 1), seam)
+    if get_kind(Vector2i(x - 1, y)) == K.DIRT or get_kind(Vector2i(x - 1, y)) == K.PLAZA:
+        ci.draw_rect(Rect2(pos.x, pos.y, 5, TILE), stone)
+        ci.draw_rect(Rect2(pos.x + 4, pos.y, 1, TILE), seam)
+    if get_kind(Vector2i(x + 1, y)) == K.DIRT or get_kind(Vector2i(x + 1, y)) == K.PLAZA:
+        ci.draw_rect(Rect2(pos.x + TILE - 5, pos.y, 5, TILE), stone)
+        ci.draw_rect(Rect2(pos.x + TILE - 5, pos.y, 1, TILE), seam)
+
+
+# Detail jalan universal: batu pijakan, bekas roda, dan bahu jalan mengikuti biome.
+# Semua bentuk deterministik dan digambar saat bake chunk; tidak membuat node tambahan.
+func _biome_road_detail(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int, hv: int) -> void:
+    var edge := Color(0.28, 0.22, 0.16, 0.42)
+    var light := Color(0.78, 0.69, 0.52, 0.30)
+    var mark := Color(0.38, 0.31, 0.23, 0.28)
+    match b:
+        2:
+            edge = Color(0.52, 0.37, 0.20, 0.42)
+            light = Color(0.98, 0.82, 0.53, 0.34)
+            mark = Color(0.68, 0.51, 0.30, 0.32)
+        3:
+            edge = Color(0.43, 0.50, 0.60, 0.42)
+            light = Color(1.0, 1.0, 1.0, 0.48)
+            mark = Color(0.76, 0.86, 0.96, 0.44)
+        4:
+            edge = Color(0.18, 0.08, 0.08, 0.55)
+            light = Color(1.0, 0.42, 0.16, 0.34)
+            mark = Color(0.10, 0.06, 0.08, 0.50)
+        5, 6, 7, 12:
+            edge = Color(0.16, 0.14, 0.24, 0.52)
+            light = Color(0.64, 0.55, 0.82, 0.30)
+            mark = Color(0.08, 0.07, 0.14, 0.40)
+        8, 9, 10, 14:
+            edge = Color(0.18, 0.32, 0.20, 0.42)
+            light = Color(0.70, 0.82, 0.48, 0.32)
+            mark = Color(0.24, 0.38, 0.22, 0.30)
+        11, 13, 15:
+            edge = Color(0.10, 0.28, 0.34, 0.48)
+            light = Color(0.62, 0.94, 1.0, 0.38)
+            mark = Color(0.08, 0.20, 0.28, 0.42)
+    # Bahu jalan gelap tipis di sisi yang berbatasan dengan tanah.
+    if not _is_path(x - 1, y):
+        ci.draw_rect(Rect2(pos.x, pos.y + 2, 2, TILE - 4), edge)
+    if not _is_path(x + 1, y):
+        ci.draw_rect(Rect2(pos.x + TILE - 2, pos.y + 2, 2, TILE - 4), edge)
+    if not _is_path(x, y - 1):
+        ci.draw_rect(Rect2(pos.x + 2, pos.y, TILE - 4, 2), edge)
+    if not _is_path(x, y + 1):
+        ci.draw_rect(Rect2(pos.x + 2, pos.y + TILE - 2, TILE - 4, 2), edge)
+    # Variasi paving/jejak roda kecil, jarang agar tekstur jalan tetap terbaca.
+    if hv % 5 == 0:
+        var px: float = pos.x + float((hv >> 4) % 20) + 6.0
+        var py: float = pos.y + float((hv >> 9) % 20) + 6.0
+        ci.draw_rect(Rect2(px, py, 4, 2), mark)
+        ci.draw_line(Vector2(px, py), Vector2(px + 3, py), light, 1.0)
+    if hv % 13 == 0:
+        var sx: float = pos.x + float((hv >> 6) % 22) + 5.0
+        var sy: float = pos.y + float((hv >> 11) % 22) + 5.0
+        ci.draw_rect(Rect2(sx, sy, 2, 2), light)
+
+
+# Trotoar/bahu jalan ringan untuk seluruh biome, bukan hanya ibu kota.
+func _biome_sidewalk(ci: CanvasItem, x: int, y: int, pos: Vector2, b: int, hv: int) -> void:
+    var north: bool = _is_path(x, y - 1)
+    var south: bool = _is_path(x, y + 1)
+    var west: bool = _is_path(x - 1, y)
+    var east: bool = _is_path(x + 1, y)
+    if not (north or south or west or east):
+        return
+    var stone := Color(0.48, 0.46, 0.41, 0.86)
+    var seam := Color(0.20, 0.20, 0.20, 0.72)
+    var hi := Color(0.78, 0.74, 0.65, 0.62)
+    match b:
+        2:
+            stone = Color(0.67, 0.54, 0.37, 0.88)
+            seam = Color(0.36, 0.27, 0.18, 0.70)
+            hi = Color(0.91, 0.78, 0.57, 0.60)
+        3:
+            stone = Color(0.72, 0.80, 0.89, 0.90)
+            seam = Color(0.40, 0.49, 0.60, 0.72)
+            hi = Color(0.98, 1.0, 1.0, 0.76)
+        4:
+            stone = Color(0.27, 0.20, 0.22, 0.90)
+            seam = Color(0.10, 0.07, 0.08, 0.78)
+            hi = Color(0.78, 0.34, 0.18, 0.54)
+        5, 6, 7, 12:
+            stone = Color(0.34, 0.31, 0.43, 0.90)
+            seam = Color(0.13, 0.12, 0.20, 0.78)
+            hi = Color(0.68, 0.62, 0.82, 0.62)
+        8, 9, 10, 14:
+            stone = Color(0.39, 0.52, 0.36, 0.88)
+            seam = Color(0.18, 0.30, 0.18, 0.72)
+            hi = Color(0.73, 0.82, 0.55, 0.62)
+        11, 13, 15:
+            stone = Color(0.34, 0.57, 0.62, 0.90)
+            seam = Color(0.12, 0.29, 0.34, 0.76)
+            hi = Color(0.72, 0.96, 0.96, 0.68)
+    if north:
+        ci.draw_rect(Rect2(pos.x, pos.y, TILE, 5), stone)
+        ci.draw_rect(Rect2(pos.x, pos.y + 4, TILE, 1), seam)
+        ci.draw_line(pos + Vector2(1, 1), pos + Vector2(TILE - 1, 1), hi, 1.0)
+    if south:
+        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 5, TILE, 5), stone)
+        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 5, TILE, 1), seam)
+    if west:
+        ci.draw_rect(Rect2(pos.x, pos.y, 5, TILE), stone)
+        ci.draw_rect(Rect2(pos.x + 4, pos.y, 1, TILE), seam)
+    if east:
+        ci.draw_rect(Rect2(pos.x + TILE - 5, pos.y, 5, TILE), stone)
+        ci.draw_rect(Rect2(pos.x + TILE - 5, pos.y, 1, TILE), seam)
+    # Celah batu dan aksen khas medan, satu detail kecil tiap beberapa tile.
+    if hv % 7 == 0:
+        var sx: float = pos.x + float((hv >> 3) % 22) + 5.0
+        var sy: float = pos.y + float((hv >> 8) % 22) + 5.0
+        ci.draw_rect(Rect2(sx, sy, 2, 1), seam)
+    if b == 3 and hv % 9 == 0:
+        ci.draw_circle(pos + Vector2(25, 5), 1.2, Color(1, 1, 1, 0.85))
+    elif b == 2 and hv % 11 == 0:
+        ci.draw_rect(Rect2(pos.x + 24, pos.y + 24, 2, 2), Color(0.75, 0.56, 0.32, 0.8))
+    elif (b == 8 or b == 9 or b == 10) and hv % 13 == 0:
+        ci.draw_circle(pos + Vector2(25, 6), 1.2, Color(0.65, 0.78, 0.42, 0.8))
+
+
+
+# Bibir jalan kota diberi garis batu tipis agar pertemuan jalan dan trotoar tidak terputus.
+func _town_road_curb(ci: CanvasItem, x: int, y: int, pos: Vector2) -> void:
+    var edge := Color(0.38, 0.36, 0.32, 0.95)
+    var light := Color(0.66, 0.62, 0.54, 0.75)
+    if get_kind(Vector2i(x, y - 1)) != K.DIRT and get_kind(Vector2i(x, y - 1)) != K.PLAZA:
+        ci.draw_rect(Rect2(pos.x, pos.y, TILE, 2), edge)
+        ci.draw_line(pos + Vector2(0, 1), pos + Vector2(TILE, 1), light, 1.0)
+    if get_kind(Vector2i(x, y + 1)) != K.DIRT and get_kind(Vector2i(x, y + 1)) != K.PLAZA:
+        ci.draw_rect(Rect2(pos.x, pos.y + TILE - 2, TILE, 2), edge)
+    if get_kind(Vector2i(x - 1, y)) != K.DIRT and get_kind(Vector2i(x - 1, y)) != K.PLAZA:
+        ci.draw_rect(Rect2(pos.x, pos.y, 2, TILE), edge)
+    if get_kind(Vector2i(x + 1, y)) != K.DIRT and get_kind(Vector2i(x + 1, y)) != K.PLAZA:
+        ci.draw_rect(Rect2(pos.x + TILE - 2, pos.y, 2, TILE), edge)
 
 
 func _ox(hv: int, shift: int, span: int) -> float:
