@@ -29,7 +29,6 @@ Perf="*res://scripts/perf.gd"
 Raven="*res://scripts/raven.gd"
 Gear="*res://scripts/gear.gd"
 Net="*res://scripts/net.gd"
-Population="*res://scripts/population.gd"
 ExitConfirm="*res://scripts/exitconfirm.gd"
 
 [display]

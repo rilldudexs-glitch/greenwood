@@ -393,7 +393,7 @@ func _spawn_npcs() -> void:
 		current_by_biome[nb] = int(current_by_biome.get(nb, 0)) + 1
 
 	# Mode hemat / ultra hemat: jumlah penduduk jauh lebih sedikit (ratusan NPC sekaligus berat untuk HP kentang).
-	var pop_scale := 0.35      # NPC yang benar-benar jadi Node (bukan angka database); sisanya virtual
+	var pop_scale := 1.0
 	if bool(Game.settings.get("ultra_mode", false)):
 		pop_scale = 0.05
 	elif bool(Game.settings.get("low_mode", false)):
@@ -455,24 +455,6 @@ func _add_npc(role: String, pos: Vector2) -> void:
 	n.role = role
 	n.position = pos
 	n.region = world.biome_at(pos)
-	# Penduduk biasa mengambil identitas deterministik dari database populasi virtual.
-	# Hanya NPC yang sudah di-spawn di sekitar pemain menjadi Node Godot.
-	if role == "villager":
-		var citizen: Dictionary = Population.next_spawn_profile(world.world_id, n.region)
-		if not citizen.is_empty():
-			n.npc_name = String(citizen["name"])
-			n.gender = "f" if String(citizen["gender"]) == "female" else "m"
-			n.set_meta("population_id", int(citizen["id"]))
-			n.set_meta("population_profile", citizen)
-			n.set_meta("first_name", String(citizen["first_name"]))
-			n.set_meta("last_name", String(citizen["last_name"]))
-			n.set_meta("age", int(citizen["age"]))
-			n.set_meta("species", String(citizen["species"]))
-			n.set_meta("occupation", String(citizen["job"]))
-			n.set_meta("social_status", String(citizen["social_status"]))
-			n.set_meta("personality", String(citizen["personality"]))
-			n.set_meta("home_seed", int(citizen["home_seed"]))
-			n.set_meta("schedule_seed", int(citizen["schedule_seed"]))
 	entities.add_child(n)
 
 
