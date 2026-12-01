@@ -16,6 +16,7 @@ var goblin_before := 0
 
 
 func _ready() -> void:
+    _test_population()
     Game.new_game("Tester", "m")
     _test_raven()
     _test_gear()
@@ -24,6 +25,19 @@ func _ready() -> void:
     main = load("res://scenes/main.tscn").instantiate()
     get_tree().root.add_child.call_deferred(main)
     _set_scene.call_deferred()
+
+
+func _test_population() -> void:
+    check(Population.total_population() == 1500000, "populasi total harus 1,5 juta")
+    check(Population.world_population(0) == 750000, "World 1 harus 750 ribu")
+    check(Population.world_population(1) == 750000, "World 2 harus 750 ribu")
+    check(Population.biome_population(0, 4) == 0, "Gunung Api tidak menjadi permukiman")
+    var a: Dictionary = Population.citizen(0, 0, 0)
+    var b: Dictionary = Population.citizen(0, 0, 0)
+    check(not a.is_empty() and int(a["id"]) == 1, "ID warga pertama World 1")
+    check(a == b, "profil warga harus deterministik")
+    check(Population.citizen(1, 15, 89999).size() > 0, "warga terakhir Crystal Cavern")
+    check(Population.citizen(1, 15, 90000).is_empty(), "indeks di luar populasi harus kosong")
 
 
 func _test_progress() -> void:
