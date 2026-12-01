@@ -392,6 +392,14 @@ func _spawn_npcs() -> void:
 		var nb: int = int(n.region)
 		current_by_biome[nb] = int(current_by_biome.get(nb, 0)) + 1
 
+	# Mode hemat / ultra hemat: jumlah penduduk jauh lebih sedikit (ratusan NPC sekaligus berat untuk HP kentang).
+	var pop_scale := 1.0
+	if bool(Game.settings.get("ultra_mode", false)):
+		pop_scale = 0.08
+	elif bool(Game.settings.get("low_mode", false)):
+		pop_scale = 0.25
+	for biome_key in resident_targets.keys():
+		resident_targets[biome_key] = int(float(resident_targets[biome_key]) * pop_scale)
 	for biome_key in resident_targets.keys():
 		var resident_biome: int = int(biome_key)
 		if not world.has_biome(resident_biome):

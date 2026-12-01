@@ -70,7 +70,7 @@ func _sun() -> void:
 
 
 func _process(delta: float) -> void:
-    if atmos == null or player == null or not is_instance_valid(player) or main.dungeon != null or Perf.tier >= 3:
+    if atmos == null or player == null or not is_instance_valid(player) or main.dungeon != null or Perf.tier >= 1 or bool(Game.settings.get("low_mode", false)) or bool(Game.settings.get("ultra_mode", false)):
         visible = false
         return
     visible = true

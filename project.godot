@@ -10,6 +10,8 @@ config_version=5
 
 [application]
 
+config/quit_on_go_back=false
+
 config/name="Greenwood RPG 2D"
 run/main_scene="res://scenes/intro.tscn"
 config/features=PackedStringArray("4.7")
@@ -28,6 +30,7 @@ Raven="*res://scripts/raven.gd"
 Gear="*res://scripts/gear.gd"
 Net="*res://scripts/net.gd"
 Population="*res://scripts/population.gd"
+ExitConfirm="*res://scripts/exitconfirm.gd"
 
 [display]
 

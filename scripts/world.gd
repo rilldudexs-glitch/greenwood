@@ -1511,6 +1511,7 @@ func _town_deco() -> void:
     var small_solid := ["barrel_1", "barrel_2", "crate_1", "crate_2", "crate_3", "basket", "bench", "trough", "cart", "planter", "hedge", "bush_1", "bush_2", "bush_3", "pine_1", "pine_2", "sign_1", "sign_2", "post", "notice", "clock", "cart2"]
     var flat := ["flw_1", "flw_2", "flw_3", "flw_4", "flw_5", "bed"]
     var wells := 0
+    var thin: float = 2.0 if (bool(Game.settings.get("low_mode", false)) or bool(Game.settings.get("ultra_mode", false))) else 1.0
     for y in range(CENTER.y - int(TOWN_RY) + 3, CENTER.y + int(TOWN_RY) - 2):
         for x in range(CENTER.x - int(TOWN_RX) + 3, CENTER.x + int(TOWN_RX) - 2):
             var ex2: float = float(x - CENTER.x) / (TOWN_RX - 2.5)
@@ -1519,7 +1520,7 @@ func _town_deco() -> void:
                 continue
             if kind[idx(x, y)] != K.GROUND:
                 continue
-            var roll: float = r.randf()
+            var roll: float = r.randf() * thin
             if roll < 0.012:
                 _decal(T + flat[r.randi() % flat.size()] + ".png", float(x * TILE + 16), float(y * TILE))
             elif roll < 0.035:
