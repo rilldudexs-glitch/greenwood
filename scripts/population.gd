@@ -10,9 +10,9 @@ const WORLD_COUNTS := {
     1: {0: 180000, 11: 140000, 12: 140000, 13: 100000, 14: 100000, 15: 90000}
 }
 
-const FIRST := ["Ari", "Bela", "Candra", "Dara", "Eka", "Fara", "Gala", "Hana", "Ira", "Jaya", "Kara", "Lio", "Mira", "Nara", "Oka", "Pira", "Qira", "Raka", "Sena", "Tara", "Uma", "Vara", "Wira", "Yara", "Zeno"]
-const SECOND := ["dan", "ra", "mi", "wan", "sha", "len", "tor", "ka", "rin", "do", "ya", "ven", "sa", "mon", "ri", "tha", "bel", "nar", "jin", "ta"]
-const FAMILY := ["Arunika", "Banyu", "Cendana", "Damar", "Embun", "Fajar", "Gandara", "Halimun", "Jelaga", "Kirana", "Lembayung", "Mahesa", "Niskala", "Purnama", "Rembulan", "Samudra"]
+# Gunakan nama yang memang sudah dipakai Greenwood di scripts/npc.gd.
+# Tidak membuat nama gabungan/fantasi baru; nama boleh berulang untuk populasi besar.
+const NAMES := ["Budi", "Siti", "Joko", "Ayu", "Dewi", "Agus", "Rina", "Tono", "Wati", "Eko", "Lina", "Bayu", "Mira", "Rudi", "Sari", "Dani", "Putri", "Hendra", "Nina", "Galih", "Ratna", "Fajar", "Intan", "Wahyu", "Citra", "Bagas", "Yuni", "Arif", "Lestari", "Dimas", "Mega", "Raka", "Tari", "Surya", "Laras", "Gilang", "Maya", "Ilham", "Ratih", "Yoga", "Kirana", "Bima", "Sekar", "Teguh", "Anjani", "Pandu", "Wulan", "Satria", "Dian", "Reza", "Nia", "Okta", "Tika", "Herman", "Lilis", "Cahyo", "Rani", "Jaka", "Endang", "Slamet"]
 const JOBS := ["warga", "petani", "pedagang", "pengrajin", "penjaga", "pemburu", "nelayan", "penambang", "tabib", "juru_masak", "penjahit", "pengangkut"]
 const BIOME_JOBS := {
     0: ["warga", "pedagang", "pengrajin", "penjaga", "juru_masak", "penjahit"],
@@ -86,7 +86,7 @@ static func citizen(world_id: int, biome_id: int, local_index: int) -> Dictionar
     var b := _roll(a)
     var c := _roll(b)
     var job_list: Array = BIOME_JOBS.get(biome_id, JOBS)
-    var display_name := FIRST[a % FIRST.size()] + SECOND[b % SECOND.size()] + " " + FAMILY[c % FAMILY.size()]
+    var display_name := String(NAMES[a % NAMES.size()])
     var variant_seed := _roll(c)
     return {
         "id": world_id * WORLD_TOTAL + offset + local_index + 1,
