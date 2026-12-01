@@ -449,6 +449,26 @@ func _build_settings() -> void:
     cb.button_pressed = bool(Game.settings["muted"])
     cb.toggled.connect(_set_muted)
     _settings_box.add_child(cb)
+    var cl := CheckBox.new()
+    cl.text = "Mode hemat (NPC & efek dikurangi)"
+    cl.button_pressed = bool(Game.settings["low_mode"])
+    cl.toggled.connect(Perf.set_low_mode)
+    _settings_box.add_child(cl)
+    var cu := CheckBox.new()
+    cu.text = "Ultra hemat (paling ringan, untuk HP kentang)"
+    cu.button_pressed = bool(Game.settings["ultra_mode"])
+    cu.toggled.connect(Perf.set_ultra_mode)
+    _settings_box.add_child(cu)
+    var c3 := CheckBox.new()
+    c3.text = "Batasi 30 FPS (hemat baterai)"
+    c3.button_pressed = bool(Game.settings["cap30"])
+    c3.toggled.connect(Perf.set_cap30)
+    _settings_box.add_child(c3)
+    var nt := Label.new()
+    nt.text = "Mode hemat berlaku saat mulai / lanjut game."
+    nt.modulate = Color(1, 1, 1, 0.65)
+    nt.add_theme_font_size_override("font_size", 13)
+    _settings_box.add_child(nt)
     _settings_box.add_child(_btn("Kembali", _show.bind("main")))
 
 
