@@ -393,11 +393,11 @@ func _spawn_npcs() -> void:
 		current_by_biome[nb] = int(current_by_biome.get(nb, 0)) + 1
 
 	# Mode hemat / ultra hemat: jumlah penduduk jauh lebih sedikit (ratusan NPC sekaligus berat untuk HP kentang).
-	var pop_scale := 1.0
+	var pop_scale := 0.35      # NPC yang benar-benar jadi Node (bukan angka database); sisanya virtual
 	if bool(Game.settings.get("ultra_mode", false)):
-		pop_scale = 0.08
+		pop_scale = 0.05
 	elif bool(Game.settings.get("low_mode", false)):
-		pop_scale = 0.25
+		pop_scale = 0.15
 	for biome_key in resident_targets.keys():
 		resident_targets[biome_key] = int(float(resident_targets[biome_key]) * pop_scale)
 	for biome_key in resident_targets.keys():

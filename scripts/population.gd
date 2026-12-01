@@ -1,12 +1,12 @@
 extends Node
-# Database virtual 1.500.000 warga. Profil dibuat saat diminta, bukan disimpan sebagai
+# Database virtual 250.000 warga. Profil dibuat saat diminta, bukan disimpan sebagai
 # 1,5 juta Node/Dictionary di RAM. Hanya NPC dekat pemain yang menjadi Node Godot.
 
-const WORLD_TOTAL := 750000
-const TOTAL_POPULATION := 1500000
+const WORLD_TOTAL := 125000
+const TOTAL_POPULATION := 250000
 const WORLD_COUNTS := {
-    0: {0: 220000, 1: 120000, 2: 120000, 3: 120000, 4: 0, 8: 170000},
-    1: {0: 180000, 11: 140000, 12: 140000, 13: 100000, 14: 100000, 15: 90000}
+    0: {0: 40000, 1: 20000, 2: 20000, 3: 20000, 4: 0, 8: 25000},
+    1: {0: 30000, 11: 20000, 12: 20000, 13: 20000, 14: 20000, 15: 15000}
 }
 
 # Nama Western yang wajar; kombinasi nama depan + keluarga memberi variasi luas.

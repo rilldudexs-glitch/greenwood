@@ -28,9 +28,9 @@ func _ready() -> void:
 
 
 func _test_population() -> void:
-    check(Population.total_population() == 1500000, "populasi total harus 1,5 juta")
-    check(Population.world_population(0) == 750000, "World 1 harus 750 ribu")
-    check(Population.world_population(1) == 750000, "World 2 harus 750 ribu")
+    check(Population.total_population() == 250000, "populasi total harus 250 ribu")
+    check(Population.world_population(0) == 125000, "World 1 harus 125 ribu")
+    check(Population.world_population(1) == 125000, "World 2 harus 125 ribu")
     check(Population.biome_population(0, 4) == 0, "Gunung Api tidak menjadi permukiman")
     var a: Dictionary = Population.citizen(0, 0, 0)
     var b: Dictionary = Population.citizen(0, 0, 0)
@@ -38,12 +38,12 @@ func _test_population() -> void:
     check(a == b, "profil warga harus deterministik")
     check(String(a.get("name", "")).split(" ").size() == 2, "nama warga harus Western: nama depan + keluarga")
     check(int(a.get("id", 0)) != int(Population.citizen(0, 0, 1).get("id", 0)), "setiap warga harus punya ID berbeda")
-    check(int(Population.citizen(1, 15, 89999).get("id", 0)) == 1500000, "ID warga terakhir harus 1.500.000")
+    check(int(Population.citizen(1, 15, 14999).get("id", 0)) == 250000, "ID warga terakhir harus 250.000")
     check(a.has("gender") and a.has("age") and a.has("species") and a.has("job"), "identitas dasar warga lengkap")
     check(a.has("social_status") and a.has("personality") and a.has("home_seed") and a.has("schedule_seed"), "profil sosial dan tempat tinggal lengkap")
     check(a == Population.citizen(0, 0, 0), "identitas harus konsisten setelah diminta ulang")
-    check(Population.citizen(1, 15, 89999).size() > 0, "warga terakhir Crystal Cavern")
-    check(Population.citizen(1, 15, 90000).is_empty(), "indeks di luar populasi harus kosong")
+    check(Population.citizen(1, 15, 14999).size() > 0, "warga terakhir Crystal Cavern")
+    check(Population.citizen(1, 15, 15000).is_empty(), "indeks di luar populasi harus kosong")
 
 
 func _test_progress() -> void:
