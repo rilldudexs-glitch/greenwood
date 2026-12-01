@@ -11,7 +11,9 @@ const Plot = preload("res://scripts/plot.gd")
 const Sidequests = preload("res://scripts/sidequests.gd")
 const Lore = preload("res://scripts/lore.gd")
 
-const NAMES := ["Budi", "Siti", "Joko", "Ayu", "Dewi", "Agus", "Rina", "Tono", "Wati", "Eko", "Lina", "Bayu", "Mira", "Rudi", "Sari", "Dani", "Putri", "Hendra", "Nina", "Galih", "Ratna", "Fajar", "Intan", "Wahyu", "Citra", "Bagas", "Yuni", "Arif", "Lestari", "Dimas", "Mega", "Raka", "Tari", "Surya", "Laras", "Gilang", "Maya", "Ilham", "Ratih", "Yoga", "Kirana", "Bima", "Sekar", "Teguh", "Anjani", "Pandu", "Wulan", "Satria", "Dian", "Reza", "Nia", "Okta", "Tika", "Herman", "Lilis", "Cahyo", "Rani", "Jaka", "Endang", "Slamet"]
+const NAMES_M := ["Arthur", "William", "Edward", "Henry", "Thomas", "Charles", "Albert", "George", "James", "Oliver", "Frederick", "Robert", "Alexander", "Theodore", "Edmund", "Richard", "Hugh", "Walter", "Edwin", "Leonard", "Francis", "Philip", "Nicholas", "Samuel", "Peter", "John", "Michael", "Daniel", "Christopher", "Jonathan", "Matthew", "Stephen", "Andrew", "Martin", "Gareth", "Cedric", "Roland", "Hector", "Benedict", "Elias", "Gideon", "Julian", "Marcus", "Victor", "Adrian", "Silas", "Caleb", "Alfred", "Louis", "Baldwin"]
+const NAMES_F := ["Alice", "Elizabeth", "Eleanor", "Rose", "Clara", "Amelia", "Victoria", "Margaret", "Beatrice", "Catherine", "Anne", "Mary", "Edith", "Agnes", "Florence", "Charlotte", "Isabel", "Matilda", "Helena", "Lucy", "Jane", "Martha", "Sarah", "Emma", "Sophia", "Lydia", "Cecilia", "Adelaide", "Evelyn", "Irene", "Audrey", "Eliza", "Josephine", "Miriam", "Thea", "Iris", "Rosalind", "Aveline", "Genevieve", "Diana", "Juliet", "Esther", "Louisa", "Penelope", "Violet", "Grace", "Agatha", "Anne", "Margot", "Sylvia"]
+const SURNAMES := ["Blackwood", "Whitehall", "Ashford", "Rosewood", "Hawthorne", "Wellington", "Thatcher", "Bennett", "Crawford", "Fairfax", "Whitmore", "Briar", "Kingsley", "Oakley", "Windsor", "Lancaster", "Harrington", "Redgrave", "Sinclair", "Beaumont", "Caldwell", "Chamberlain", "Everett", "Fletcher", "Grantham", "Hadley", "Holloway", "Kensington", "Lockwood", "Montgomery", "Pemberton", "Radcliffe", "Sterling", "Underwood", "Vaughn", "Westbrook", "York", "Barrow", "Carver", "Dawson", "Ellsworth", "Falkner", "Graves", "Hale", "Irving", "Kirkland", "Marlowe", "Northcott", "Prescott", "Rutherford", "Shepherd", "Turner", "Waverly", "Ainsworth", "Bramwell", "Crowley", "Dunham", "Eldridge", "Farnsworth", "Goodwin", "Hartwell", "Loxley", "Merriweather", "Norwood", "Pendleton", "Quincy", "Rookwood", "Sutton", "Tremblay", "Whitaker", "Alder", "Baxter", "Clement", "Drake", "Frost", "Graham", "Hawkins", "Langley", "Mercer", "Parker", "Reed", "Sawyer", "Talbot", "Vale", "Wolfe", "Yorkshire", "Ashcombe", "Briarwood", "Colton", "Dunmore", "Easton", "Fenwick", "Grimsby", "Huxley", "Kendall", "Lennox", "Maddox", "Oakheart", "Pritchard", "Ravenscroft", "Thornton", "Westcott", "Wycliffe", "Aldridge", "Blackwell", "Cavendish", "Davenport", "Fairchild", "Gainsborough", "Hastings", "Lansbury", "Mowbray", "Penrose", "Stirling", "Templeton", "Winthrop", "Woodward", "Arden", "Bramley", "Chester", "Dunstan", "Evers", "Fielding", "Gordon", "Holland", "Ingram", "Jenkins", "Kenton", "Latham", "Mason", "Newman", "Osborne", "Palmer", "Quill", "Ryder", "Shelby", "Tanner", "Vernon", "Walker", "Abbott", "Bishop", "Clarke", "Dalton", "Emerson", "Fowler", "Grant", "Hughes", "Irons", "Jennings", "Knight", "Lawson", "Miller", "Noble", "Pike", "Rowe", "Shaw", "Taylor", "Vickers", "Ward", "Young"]
 static var _used_names: Array = []
 
 # Pedagang kastil: satu per biome, berdiri di gerbang kastil. Dagangan, nama, dan harga jual beda tiap biome.
@@ -197,7 +199,7 @@ func _ready() -> void:
             else:
                 lines = LINES[randi() % LINES.size()]
                 if npc_name == "Warga":
-                    npc_name = _pick_name()
+                    npc_name = _pick_name(gender)
     # Warga biasa benar-benar statis: tidak memproses arah hadap atau animasi.
     # Hanya NPC rahasia yang tetap memproses syarat kemunculannya.
     set_process(_veiled)
@@ -216,17 +218,17 @@ func _process(delta: float) -> void:
             _unveil()
 
 
-# nama warga unik (tidak kembar) sampai daftar habis, lalu diulang
-static func _pick_name() -> String:
-    var free: Array = []
-    for n in NAMES:
-        if not _used_names.has(n):
-            free.append(n)
-    if free.is_empty():
-        _used_names.clear()
-        free = NAMES.duplicate()
-    var pick: String = String(free[randi() % free.size()])
+# nama warga bergaya Barat ("Arthur Blackwood"), unik sebisanya (kombinasi nama depan x keluarga sangat banyak)
+static func _pick_name(g: String = "m") -> String:
+    var pool: Array = NAMES_F if g == "f" else NAMES_M
+    var pick := ""
+    for _i in 12:
+        pick = "%s %s" % [String(pool[randi() % pool.size()]), String(SURNAMES[randi() % SURNAMES.size()])]
+        if not _used_names.has(pick):
+            break
     _used_names.append(pick)
+    if _used_names.size() > 4000:
+        _used_names.clear()
     return pick
 
 
