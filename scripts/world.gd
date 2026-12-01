@@ -1484,7 +1484,7 @@ func _town_deco() -> void:
             var ex: float = float(x - CENTER.x) / TOWN_RX
             var ey: float = float(y - CENTER.y) / TOWN_RY
             var e: float = ex * ex + ey * ey
-            if e >= 0.9 and e < 1.0:
+            if e >= 0.955 and e < 1.0:
                 # Empat gerbang utama dibiarkan terbuka dan bertemu langsung dengan boulevard.
                 var gate_open: bool = (absi(x - CENTER.x) <= 3) or (absi(y - CENTER.y) <= 3)
                 if not gate_open:
@@ -2441,18 +2441,68 @@ func _draw_structures(ci: CanvasItem, area: Rect2) -> void:
         var lc: Vector2 = cell_center(lr["cell"])
         if Rect2(lc - Vector2(190, 190), Vector2(380, 380)).intersects(area):
             _draw_lair(ci, lc, int(lr["biome"]))
-    for d in castle_decals:
+    _ensure_grids()
+    for di in _grid_query(_dg, area):
+        var d: Dictionary = castle_decals[di]
         if Rect2(d["p"], d["s"]).intersects(area):
             ci.draw_texture(_dtex(String(d["t"])), d["p"])
-    for d in castle_props:
+    var pidx: Array = _grid_query(_pg, area)
+    for pi in pidx:
+        var d: Dictionary = castle_props[pi]
         var dsz: Vector2 = d["s"]
         if Rect2(d["p"], dsz).intersects(area):
             Art.ellipse(ci, Vector2(float(d["p"].x) + dsz.x / 2.0, float(d["by"]) - 2.0), dsz.x * 0.42, minf(8.0, dsz.x * 0.1 + 2.0), Color(0, 0, 0, 0.22), 14)
     for cs in castles:
         _draw_castle(ci, cs, area)
-    for d in castle_props:
+    for pi in pidx:
+        var d: Dictionary = castle_props[pi]
         if Rect2(d["p"], d["s"]).intersects(area):
             ci.draw_texture(_dtex(String(d["t"])), d["p"])
+
+
+# Indeks spasial (ember 256px) untuk dekorasi: bake chunk tidak lagi menelusuri ribuan benda tiap kali.
+const GRID_B := 256.0
+var _pg := {}
+var _dg := {}
+var _pg_n := -1
+var _dg_n := -1
+
+
+func _ensure_grids() -> void:
+    if _pg_n != castle_props.size():
+        _pg = _grid_build(castle_props)
+        _pg_n = castle_props.size()
+    if _dg_n != castle_decals.size():
+        _dg = _grid_build(castle_decals)
+        _dg_n = castle_decals.size()
+
+
+func _grid_build(arr: Array) -> Dictionary:
+    var g := {}
+    for i in arr.size():
+        var d: Dictionary = arr[i]
+        var p: Vector2 = d["p"]
+        var sz: Vector2 = d["s"]
+        for bx in range(floori(p.x / GRID_B), floori((p.x + sz.x) / GRID_B) + 1):
+            for by in range(floori(p.y / GRID_B), floori((p.y + sz.y) / GRID_B) + 1):
+                var k := Vector2i(bx, by)
+                if not g.has(k):
+                    g[k] = []
+                g[k].append(i)
+    return g
+
+
+func _grid_query(g: Dictionary, area: Rect2) -> Array:
+    var seen := {}
+    for bx in range(floori(area.position.x / GRID_B), floori(area.end.x / GRID_B) + 1):
+        for by in range(floori(area.position.y / GRID_B), floori(area.end.y / GRID_B) + 1):
+            var k := Vector2i(bx, by)
+            if g.has(k):
+                for i in g[k]:
+                    seen[i] = true
+    var out: Array = seen.keys()
+    out.sort()
+    return out
 
 
 func _draw_castle(ci: CanvasItem, cs: Dictionary, area: Rect2) -> void:

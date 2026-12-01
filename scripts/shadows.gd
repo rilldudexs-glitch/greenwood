@@ -8,7 +8,8 @@ var main
 var world
 var player
 var atmos
-var items: Array = []      # {t: Texture2D, p: Vector2 (kiri-atas), s: Vector2, by: float}
+var items: Array = []
+var grid := {}      # {t: Texture2D, p: Vector2 (kiri-atas), s: Vector2, by: float}
 var _acc := 0.0
 var _last_cam := Vector2(-9999, -9999)
 var _last_h := -1.0
@@ -51,6 +52,7 @@ func setup(m, pl, w, at) -> void:
         var base_y: float = float((int(cs["y"]) + int(cs["h"])) * 32)
         var wpx: float = float(int(cs["w"]) * 32)
         items.append({"t": ct, "p": Vector2(floorf(px + (wpx - ct.get_width()) / 2.0), base_y - ct.get_height() + 4.0), "s": ct.get_size(), "by": base_y - 6.0, "nr": false, "occ": true})
+    grid = world._grid_build(items)
     z_index = 0
 
 
@@ -73,7 +75,7 @@ func _process(delta: float) -> void:
         return
     visible = true
     _acc += delta
-    if _acc < (0.12 if Perf.tier == 0 else 0.3):
+    if _acc < (0.2 if Perf.tier == 0 else 0.4):
         return
     _acc = 0.0
     _sun()
@@ -88,12 +90,15 @@ func _process(delta: float) -> void:
     vr = vr.grow(40.0)
     _vis = []
     if _alpha > 0.01:
-        for it in items:
+        for ii in world._grid_query(grid, vr.grow(300.0)):
+            var it: Dictionary = items[ii]
             var p: Vector2 = it["p"]
             var s: Vector2 = it["s"]
             var reach: float = s.y * (absf(_sx) + 0.3)
             if Rect2(p.x - reach, p.y - 8.0, s.x + reach * 2.0, s.y + reach + 16.0).intersects(vr):
                 _vis.append(it)
+        if _vis.size() > 160:
+            _vis.resize(160)
     queue_redraw()
 
 
