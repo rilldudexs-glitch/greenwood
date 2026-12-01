@@ -447,6 +447,14 @@ func _add_npc(role: String, pos: Vector2) -> void:
 	n.role = role
 	n.position = pos
 	n.region = world.biome_at(pos)
+	# Penduduk biasa mengambil identitas deterministik dari database populasi virtual.
+	# Hanya NPC yang sudah di-spawn di sekitar pemain menjadi Node Godot.
+	if role == "villager":
+		var citizen: Dictionary = Population.next_spawn_profile(world.world_id, n.region)
+		if not citizen.is_empty():
+			n.npc_name = String(citizen["name"])
+			n.set_meta("population_id", int(citizen["id"]))
+			n.set_meta("population_profile", citizen)
 	entities.add_child(n)
 
 
