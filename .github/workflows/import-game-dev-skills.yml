@@ -1,0 +1,53 @@
+name: Import game development skills
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import all SKILL.md files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p docs/game-dev-skills
+          repos=(
+            "gamedev-skills/awesome-gamedev-agent-skills"
+            "Skyrant/gamedev-agent-skills"
+            "twglhk/gamedev-agent-skills"
+            "scenario-labs/skills"
+            "abagames/agentic-gamedev-skills"
+          )
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          for repo in "${repos[@]}"; do
+            name="${repo##*/}"
+            git clone --depth 1 "https://github.com/${repo}.git" "$tmp/$name"
+          done
+          mapfile -t files < <(find "$tmp" -type f -name SKILL.md | sort)
+          count=0
+          for file in "${files[@]}"; do
+            count=$((count + 1))
+            skill="$(basename "$(dirname "$file")" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g')"
+            folder="$(printf '%03d-%s' "$count" "$skill")"
+            mkdir -p "docs/game-dev-skills/$folder"
+            cp "$file" "docs/game-dev-skills/$folder/SKILL.md"
+          done
+          test "$count" -eq 465
+          echo "Imported $count skill files."
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/game-dev-skills
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Import all 465 game development agent skills"
+            git push
+          fi
