@@ -1,4 +1,4 @@
-name: Import game development skills
+name: Combine game development skills
 
 on:
   push:
@@ -9,15 +9,14 @@ permissions:
   contents: write
 
 jobs:
-  import:
+  combine:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Import all SKILL.md files
+      - name: Combine all original SKILL.md files into one Markdown file
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p docs/game-dev-skills
           repos=(
             "gamedev-skills/awesome-gamedev-agent-skills"
             "Skyrant/gamedev-agent-skills"
@@ -27,27 +26,53 @@ jobs:
           )
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
+          index=0
           for repo in "${repos[@]}"; do
-            name="${repo##*/}"
-            git clone --depth 1 "https://github.com/${repo}.git" "$tmp/$name"
+            index=$((index + 1))
+            git clone --depth 1 "https://github.com/${repo}.git" "$tmp/source-${index}"
           done
+
           mapfile -t files < <(find "$tmp" -type f -name SKILL.md | sort)
-          count=0
-          for file in "${files[@]}"; do
-            count=$((count + 1))
-            skill="$(basename "$(dirname "$file")" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g')"
-            folder="$(printf '%03d-%s' "$count" "$skill")"
-            mkdir -p "docs/game-dev-skills/$folder"
-            cp "$file" "docs/game-dev-skills/$folder/SKILL.md"
-          done
-          test "$count" -eq 465
-          echo "Imported $count skill files."
+          count="${#files[@]}"
+          if [ "$count" -ne 465 ]; then
+            echo "Expected 465 SKILL.md files, found $count" >&2
+            exit 1
+          fi
+
+          output="docs/ALL-GAME-DEV-SKILLS.md"
+          mkdir -p docs
+          {
+            echo "# All 465 Game Development Agent Skills"
+            echo
+            echo "Combined from the five original public repositories. Each section preserves the original SKILL.md body; source paths are recorded above each section."
+            echo
+            echo "**Total source files: $count**"
+            echo
+            echo "---"
+            echo
+            number=0
+            for file in "${files[@]}"; do
+              number=$((number + 1))
+              rel="${file#"$tmp"/}"
+              source="${rel#source-[0-9]*/}"
+              echo "<!-- SKILL ${number}/465 | ${source} -->"
+              echo
+              echo "## ${number}. $(basename "$(dirname "$file")")"
+              echo
+              cat "$file"
+              echo
+              echo
+              echo "---"
+              echo
+            done
+          } > "$output"
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/game-dev-skills
+          git add "$output"
           if git diff --cached --quiet; then
-            echo "No changes to commit."
+            echo "Combined file already up to date."
           else
-            git commit -m "Import all 465 game development agent skills"
+            git commit -m "Combine all 465 game development skills into one Markdown file"
             git push
           fi
